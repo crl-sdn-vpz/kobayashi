@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { App } from "./app/app.ts";
-import { KOBAYASHI_HOME, STILL_WAITING_MS, UI_DIR } from "./config.ts";
+import { KOBAYASHI_HOME, OPEN_BROWSER, STILL_WAITING_MS, UI_DIR } from "./config.ts";
 import { ActiveRounds } from "./engine/active-rounds.ts";
 import { systemClock } from "./engine/clock.ts";
 import { Inbox } from "./engine/inbox.ts";
@@ -42,7 +42,7 @@ const deps: ToolDeps = {
     get clientCount() {
       return ui.clientCount;
     },
-    open: openBrowser,
+    open: OPEN_BROWSER ? openBrowser : async () => false,
   },
   clock: systemClock,
   stillWaitingMs: STILL_WAITING_MS,
