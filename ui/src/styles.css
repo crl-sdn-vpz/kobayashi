@@ -380,6 +380,7 @@ details ul {
 /* Voice round */
 .round-bar {
   padding: 16px 40px;
+  justify-content: space-between;
 }
 .round-bar .timer {
   font-family: var(--headline);

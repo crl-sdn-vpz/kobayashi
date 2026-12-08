@@ -40,7 +40,9 @@ export function LobbyView({
     stop.current = () => {
       cancelAnimationFrame(frame);
       for (const track of stream?.getTracks() ?? []) track.stop();
+      // Start, then unmount, both stop it: close once.
       context?.close();
+      context = null;
     };
     setMic("asking");
     navigator.mediaDevices
