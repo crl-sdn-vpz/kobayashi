@@ -206,6 +206,10 @@ Not scheduled; collected here so they are not lost.
 - Linux and sysadmin rounds with a terminal.
 - More languages and frameworks beyond the first stacks.
 - Other MCP hosts and local models: a spike first (docs/adr/0006).
+- Preset authoring and a preset market (asked 2026-12-08): a template and a skill (or script) that
+  drafts a `preset.json` from a few answers and checks it with the server's schema, so people can
+  write their own; then users import theirs in the page and browse others' in a "market" section.
+  Sharing needs a host and review, so it waits for a decision on where presets live (docs/adr/0005).
 
 ## Working rules
 

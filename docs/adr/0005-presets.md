@@ -52,3 +52,6 @@ from a preview (company and pace), not from the full brief.
 - The plan file records `preset` (id and version) so retries and the debrief know where the
   questions came from.
 - Contributions of presets go through pull requests, so authorship is reviewed like code.
+- Later (v2, KICKOFF "Later"): a template and skill to write presets, importing your own in the
+  page, and a market to share them. A market is the first thing here that would fetch content at
+  runtime, so it needs its own decision.
