@@ -1,5 +1,6 @@
 {
   "name": "@kobayashi/server",
+  "license": "AGPL-3.0-only",
   "private": true,
   "type": "module",
   "description": "Kobayashi local MCP server (stdio). HTTP/WebSocket for the UI arrives in M2.",

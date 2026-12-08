@@ -1,5 +1,6 @@
 {
   "name": "kobayashi",
+  "license": "AGPL-3.0-only",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.13.0",

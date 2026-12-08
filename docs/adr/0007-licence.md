@@ -1,6 +1,6 @@
 # ADR 0007: Licence: AGPL-3.0
 
-Date: 2026-12-08 · Status: proposed (user asked for the licence that best fits a likely product)
+Date: 2026-12-08 · Status: accepted (2026-12-08; the user asked for the licence that best fits a likely product)
 
 ## Context
 
@@ -29,6 +29,9 @@ Option 2: AGPL-3.0-only.
   compatible with AGPL-3.0. Built-in example problems and presets are under the project's licence.
 - The name and logo are not covered by the licence; a trademark check of "Kobayashi" happens
   before any paid product.
+
+Chosen 2026-12-08: the CLA is the Apache individual CLA (V2.2) adapted to the maintainer, Carlos
+Vara (`CLA.md`), collected by CLA Assistant on a first pull request.
 
 ## Consequences
 
