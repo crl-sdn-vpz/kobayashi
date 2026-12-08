@@ -54,4 +54,4 @@ of truth for scope and decisions; read it before starting a milestone. Spike fin
   send. No telemetry, no analytics, no remote fonts or CDNs at runtime.
 - Integrity signals are reported, never enforced, and never change a verdict automatically.
 - stdio MCP server: stdout is the protocol. Log to stderr or a file, never `console.log`.
-- Light theme only; design tokens and fonts are in KICKOFF.md, screens in the mockups artifact.
+- Light theme only; design tokens and fonts are in KICKOFF.md, screens on the design canvas (KICKOFF links it).
