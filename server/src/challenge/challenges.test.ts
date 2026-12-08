@@ -231,3 +231,51 @@ describe("Challenges", () => {
     assert.equal(store.challenge(store.practiceCopy(id, false).id, 1), null);
   });
 });
+
+describe("Challenges during a round, with the React kit", () => {
+  const challenges = new Challenges({
+    store: new SessionStore(home),
+    kitsDir: KITS_DIR,
+    examplesDir: EXAMPLES_DIR,
+  });
+  const starting = challenges.startingFiles(example);
+  const solved = starting.map((f) => example.solution.find((s) => s.path === f.path) ?? f);
+
+  it("starts from the base's src/ with the problem's files over it", () => {
+    assert.deepEqual(
+      starting.map((f) => f.path),
+      ["src/App.tsx", "src/main.tsx"],
+    );
+    assert.equal(starting[0]?.content, example.files[0]?.content);
+  });
+
+  it("runs the visible tests on the candidate's files", { timeout: 120_000 }, async () => {
+    const atStart = await challenges.runVisibleTests(example, starting);
+    assert.equal(atStart.built, true);
+    assert.deepEqual(
+      atStart.tests.map((t) => [t.name, t.passed]),
+      [["R1: shows the users of page 1", false]],
+    );
+    const done = await challenges.finalTests(example, solved);
+    assert.equal(done.failed, 0);
+    assert.equal(done.passed, 6);
+    assert.equal(done.tests.filter((t) => t.hidden).length, 5);
+  });
+
+  it("builds a preview with the mock API, or reports why it cannot", {
+    timeout: 120_000,
+  }, async () => {
+    const built = await challenges.preview(example, solved);
+    assert.ok(built.ok);
+    assert.match(
+      built.html,
+      /window\.__kobayashiRoutes = \[\{"method":"GET","path":"\/api\/users"/,
+    );
+    const broken = await challenges.preview(example, [
+      ...solved.filter((f) => f.path !== "src/App.tsx"),
+      { path: "src/App.tsx", content: "export default function App( {" },
+    ]);
+    assert.ok(!broken.ok);
+    assert.equal(broken.errors[0]?.file, "src/App.tsx");
+  });
+});

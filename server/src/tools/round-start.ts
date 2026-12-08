@@ -14,7 +14,7 @@ import type { SessionStore } from "../store/session-store.ts";
 import { ensurePage, respond, roundNumberSchema, type ToolDeps } from "./context.ts";
 
 export function registerRoundStart(server: McpServer, deps: ToolDeps): void {
-  const { store, rounds, app, page, clock } = deps;
+  const { store, rounds, app, page, clock, challenges } = deps;
   server.registerTool(
     "round_start",
     {
@@ -73,6 +73,15 @@ export function registerRoundStart(server: McpServer, deps: ToolDeps): void {
                     problem,
                     nudgeAfterMs: NUDGE_AFTER_MS,
                     quietAfterMs: QUIET_AFTER_MS[pace],
+                    ...(challenge
+                      ? {
+                          project: {
+                            stack: challenge.stack,
+                            files: challenges.startingFiles(challenge),
+                            visibleTests: challenge.visibleTests,
+                          },
+                        }
+                      : {}),
                   },
                 }
               : {}),
@@ -108,18 +117,13 @@ export function registerRoundStart(server: McpServer, deps: ToolDeps): void {
   );
 }
 
-/**
- * The saved runnable problem as the coding editor shows it. Until the editor holds a whole project
- * (M6 step 2), the candidate starts from the entry component.
- */
+/** The saved runnable problem as the page shows it beside the project. */
 function challengeProblem(challenge: Challenge): Problem {
-  const entry = challenge.files.find((f) => f.path === "src/App.tsx") ?? challenge.files[0];
   return {
     title: challenge.title,
     statement: challenge.statement,
     requirements: challenge.requirements.map((r, i) => `R${i + 1}: ${r}`),
     language: "typescript",
-    ...(entry ? { starterCode: entry.content } : {}),
   };
 }
 

@@ -9,7 +9,8 @@ import {
   type TranscriptEntry,
   type ViewName,
 } from "@kobayashi/protocol";
-import type { ActiveRounds } from "../engine/active-rounds.ts";
+import type { Challenges } from "../challenge/challenges.ts";
+import type { ActiveRound, ActiveRounds } from "../engine/active-rounds.ts";
 import { integrityReport } from "../engine/integrity.ts";
 import type { Inbox } from "../engine/inbox.ts";
 import { KobayashiError } from "../errors.ts";
@@ -31,6 +32,10 @@ export interface AppOptions {
   broadcast: (message: ServerMessage) => void;
   /** Started by the kobayashi command (see AppState.appMode). */
   appMode?: boolean;
+  /** Runnable coding rounds: test runs and previews. */
+  challenges?: Challenges;
+  /** Serves a built preview page; returns its same-origin path. */
+  hostPreview?: (html: string) => string;
 }
 
 /**
@@ -168,6 +173,20 @@ export class App {
         }
         return;
       }
+      case "project_update": {
+        const active = rounds.current();
+        if (!active) throw new KobayashiError("no round is running");
+        active.run.updateProject(message.files, message.active, message.autocomplete);
+        return;
+      }
+      case "run_tests": {
+        this.#runTests(this.#runnable());
+        return;
+      }
+      case "preview_request": {
+        this.#preview(this.#runnable());
+        return;
+      }
       case "code_update": {
         const active = rounds.current();
         if (!active) throw new KobayashiError("no round is running");
@@ -218,6 +237,7 @@ export class App {
           message.language,
           message.selection,
           message.autocomplete,
+          message.file && message.files ? { file: message.file, files: message.files } : undefined,
         );
         this.publish();
         return;
@@ -355,6 +375,67 @@ export class App {
       board: active.run.boardState(),
       integrity: integrityReport(events),
     };
+  }
+
+  /** The running round, if it is a runnable coding round, with its problem and services. */
+  #runnable(): { active: ActiveRound; challenges: Challenges } {
+    const { rounds, store, challenges } = this.#opts;
+    const active = rounds.current();
+    if (!active) throw new KobayashiError("no round is running");
+    if (
+      !challenges ||
+      !active.run.projectFiles() ||
+      !store.challenge(active.sessionId, active.round)
+    )
+      throw new KobayashiError("this round has no runnable project");
+    return { active, challenges };
+  }
+
+  /** Whether `active` is still the running round (a slow run may outlive it). */
+  #stillRunning(active: ActiveRound): boolean {
+    return this.#opts.rounds.find(active.sessionId, active.round)?.run === active.run;
+  }
+
+  #runTests({ active, challenges }: { active: ActiveRound; challenges: Challenges }): void {
+    const challenge = this.#opts.store.challenge(active.sessionId, active.round);
+    const files = active.run.projectFiles();
+    if (!challenge || !files || !active.run.startTests()) return;
+    this.publish();
+    challenges
+      .runVisibleTests(challenge, files)
+      .catch((error: unknown) => ({
+        built: false,
+        buildErrors: [{ text: `the test runner failed: ${String(error)}` }],
+        tests: [],
+        output: "",
+        timedOut: false,
+      }))
+      .then((view) => {
+        if (!this.#stillRunning(active)) return;
+        active.run.finishTests(view);
+        this.publish();
+      });
+  }
+
+  #preview({ active, challenges }: { active: ActiveRound; challenges: Challenges }): void {
+    const { store, hostPreview } = this.#opts;
+    const challenge = store.challenge(active.sessionId, active.round);
+    const files = active.run.projectFiles();
+    if (!challenge || !files || !hostPreview || !active.run.startPreview()) return;
+    this.publish();
+    challenges
+      .preview(challenge, files)
+      .catch((error: unknown) => ({
+        ok: false as const,
+        errors: [{ text: `the preview builder failed: ${String(error)}` }],
+      }))
+      .then((result) => {
+        if (!this.#stillRunning(active)) return;
+        active.run.finishPreview(
+          result.ok ? { url: hostPreview(result.html) } : { errors: result.errors },
+        );
+        this.publish();
+      });
   }
 
   #checkRoundRequest(sessionId: string, round: number): void {

@@ -46,12 +46,15 @@ const ui = new UiServer({
   ...(UI_PORT !== undefined ? { port: UI_PORT } : {}),
   ...(UI_TOKEN !== undefined ? { token: UI_TOKEN } : {}),
 });
+const challenges = new Challenges({ store, kitsDir: KITS_DIR, examplesDir: EXAMPLES_DIR });
 app = new App({
   store,
   rounds,
   inbox,
   broadcast: (message) => ui.broadcast(message),
   appMode: APP_MODE,
+  challenges,
+  hostPreview: (html) => ui.hostPreview(html),
 });
 
 /**
@@ -78,7 +81,7 @@ const deps: ToolDeps = {
     open: openPage,
   },
   clock: systemClock,
-  challenges: new Challenges({ store, kitsDir: KITS_DIR, examplesDir: EXAMPLES_DIR }),
+  challenges,
 };
 
 serveStdio(() => {

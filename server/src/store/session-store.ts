@@ -230,6 +230,17 @@ export class SessionStore {
       .filter((line) => !(JSON.parse(line) as { ok: boolean }).ok).length;
   }
 
+  /** rounds/<n>/workspace/: a runnable round's final project (its artifact). */
+  saveWorkspace(id: string, round: number, files: { path: string; content: string }[]): string {
+    const dir = join(this.roundDir(id, round), "workspace");
+    for (const f of files) {
+      const path = join(dir, f.path);
+      mkdirSync(join(path, ".."), { recursive: true });
+      writeFileSync(path, f.content);
+    }
+    return dir;
+  }
+
   /** rounds/<n>/artifact.*: the final code or board. */
   saveArtifact(id: string, round: number, name: string, content: string): string {
     const dir = this.roundDir(id, round);

@@ -243,6 +243,38 @@ export const strings = {
     noSpeech: "This browser has no speech recognition. Use Chrome.",
     micDenied: "Microphone access was refused. Allow it for this page and reload.",
   },
+  project: {
+    files: "FILES",
+    tests: "TESTS YOU CAN RUN",
+    newFile: "+ New file",
+    newFileName: "New file path",
+    badName: "Use a path under src/, e.g. src/useUsers.ts",
+    exists: "That file already exists",
+    delete: (path: string) => `Delete ${path}`,
+    deleteConfirm: (path: string) => `Delete ${path}? This can't be undone.`,
+    readOnly: "READ-ONLY",
+    selectHint: "Select lines to explain one piece, or explain the open file.",
+    checkpointFile: "Checkpoint: explain this file",
+    explainNow: (file: string, r: { startLine: number; endLine: number } | null) =>
+      `Checkpoint on ${r ? (r.startLine === r.endLine ? `line ${r.startLine} of ${file}` : `lines ${r.startLine}–${r.endLine} of ${file}`) : file}: hold Ctrl+Space and explain it.`,
+    preview: "Preview",
+    testsTab: (run: { built: boolean; tests: { passed: boolean }[] } | null) =>
+      !run
+        ? "Tests"
+        : !run.built
+          ? "Tests · build failed"
+          : `Tests · ${run.tests.filter((t) => t.passed).length}/${run.tests.length}`,
+    run: "▶ Run",
+    building: "Building…",
+    test: "Run tests",
+    testing: "Testing…",
+    previewHint: "Press Run to see your app. Its requests go to a mock of the API in the problem.",
+    testsHint:
+      "Run tests checks your code against the visible tests. The interviewer also runs hidden tests at the end.",
+    buildFailed: "DOES NOT BUILD",
+    timedOut: "The tests did not finish in time: look for a loop that never ends.",
+    output: "OUTPUT",
+  },
   integrity: {
     title: "INTEGRITY REPORT",
     declare: "I used no outside help in this round (no search, no AI, no notes).",
@@ -256,6 +288,8 @@ export const strings = {
     pastes: (n: number, chars: number) =>
       n === 0 ? "0 pastes" : `${n} ${n === 1 ? "paste" : "pastes"}, ${chars} characters`,
     bursts: (n: number) => `${n} typing ${n === 1 ? "burst" : "bursts"} far above hand speed`,
+    runs: (tests: number, previews: number) =>
+      `Ran the tests ${tests} ${tests === 1 ? "time" : "times"} and the app ${previews} ${previews === 1 ? "time" : "times"}`,
     silent: (n: number) =>
       `${n} long ${n === 1 ? "answer" : "answers"} after a silence of 30 s or more`,
     declared: "Self-declared: no outside help",

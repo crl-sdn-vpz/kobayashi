@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach } from "node:test";
 import { JSDOM } from "jsdom";
+import { createMockFetch } from "./mock-api.mjs";
 
 const dom = new JSDOM("<!doctype html><html><head></head><body></body></html>", {
   url: "http://localhost/",
@@ -46,74 +47,9 @@ beforeEach(() => {
   mock.requests = [];
 });
 
-function matchPath(pattern, path) {
-  const want = pattern.split("/").filter(Boolean);
-  const got = path.split("/").filter(Boolean);
-  if (want.length !== got.length) return null;
-  const params = {};
-  for (let i = 0; i < want.length; i++) {
-    if (want[i].startsWith(":")) params[want[i].slice(1)] = decodeURIComponent(got[i]);
-    else if (want[i] !== got[i]) return null;
-  }
-  return params;
-}
-
-function findRoute(method, url) {
-  for (const route of mock.routes) {
-    if ((route.method ?? "GET").toUpperCase() !== method) continue;
-    if (!matchPath(route.path, url.pathname)) continue;
-    const query = route.query ?? {};
-    if (Object.entries(query).every(([k, v]) => url.searchParams.get(k) === String(v)))
-      return route;
-  }
-  return null;
-}
-
-function abortError() {
-  return new window.DOMException("The operation was aborted.", "AbortError");
-}
-
-async function mockFetch(input, init = {}) {
-  const request = typeof input === "string" || input instanceof URL ? null : input;
-  const url = new URL(request ? request.url : String(input), "http://localhost/");
-  const method = (init.method ?? request?.method ?? "GET").toUpperCase();
-  const signal = init.signal ?? request?.signal;
-  let body = init.body ?? null;
-  if (typeof body === "string") {
-    try {
-      body = JSON.parse(body);
-    } catch {
-      // Not JSON: keep the text.
-    }
-  }
-  mock.requests.push({
-    method,
-    path: url.pathname,
-    query: Object.fromEntries(url.searchParams),
-    body,
-  });
-  if (signal?.aborted) throw abortError();
-  const route = findRoute(method, url);
-  if (route?.delayMs) {
-    await new Promise((resolve, reject) => {
-      const timer = setTimeout(resolve, route.delayMs);
-      signal?.addEventListener("abort", () => {
-        clearTimeout(timer);
-        reject(abortError());
-      });
-    });
-  }
-  if (!route) {
-    return new Response(JSON.stringify({ error: `no mock route for ${method} ${url.pathname}` }), {
-      status: 404,
-      headers: { "content-type": "application/json" },
-    });
-  }
-  const text = typeof route.body === "string" ? route.body : JSON.stringify(route.body ?? null);
-  return new Response(route.status === 204 ? null : text, {
-    status: route.status ?? 200,
-    headers: { "content-type": typeof route.body === "string" ? "text/plain" : "application/json" },
-  });
-}
+const mockFetch = createMockFetch(
+  mock,
+  () => new window.DOMException("The operation was aborted.", "AbortError"),
+);
 globalThis.fetch = mockFetch;
 window.fetch = mockFetch;

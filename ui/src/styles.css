@@ -1273,3 +1273,142 @@ span.btn.working-line {
 .excalidraw .dropdown-menu-group-title.dropdown-menu-group-title {
   display: none;
 }
+
+/* Runnable coding round: files beside the problem, preview and tests under the editor */
+.file-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+.file-tree ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.file-tree li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 6px;
+}
+.file-tree li.open {
+  background: var(--highlight);
+}
+.file-tree .file {
+  flex: 1;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 4px 8px;
+  font-family: var(--code);
+  font-size: 13px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.file-tree .remove {
+  background: none;
+  border: 0;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0 8px;
+  font-size: 16px;
+}
+.file-tree .new-file input {
+  width: 100%;
+  font-family: var(--code);
+  font-size: 13px;
+  padding: 4px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--ground);
+  color: var(--ink);
+}
+.field-error {
+  color: var(--red);
+  font-size: 12px;
+}
+.file-name {
+  font-family: var(--code);
+  color: var(--ink);
+}
+.project .code-editor {
+  flex: 1.3;
+}
+.run-panel {
+  flex: 1;
+  min-height: 180px;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--rule);
+}
+.run-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--rule);
+}
+.run-bar .tab {
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 4px 10px;
+  font-family: var(--display);
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.run-bar .tab.on {
+  color: var(--ink);
+  border-bottom-color: var(--primary);
+}
+.run-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 20px;
+  font-size: 13px;
+}
+.preview-body {
+  padding: 0;
+  background: #fff;
+}
+.preview-body iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+.preview-body > p,
+.preview-body > .build-errors {
+  padding: 12px 20px;
+  margin: 0;
+}
+.test-results ul,
+.build-errors ul {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.test-results li.pass span {
+  color: var(--primary);
+}
+.test-results li.fail span,
+.timer-color {
+  color: var(--red);
+}
+.test-results pre {
+  margin: 4px 0 0 18px;
+  white-space: pre-wrap;
+  font-family: var(--code);
+  font-size: 12px;
+  color: var(--muted);
+}

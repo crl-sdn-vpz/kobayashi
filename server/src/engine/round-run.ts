@@ -2,16 +2,21 @@ import type {
   Alternative,
   BoardElement,
   BoardState,
+  ChallengeStack,
   CodeLanguage,
   CodingState,
   LineRange,
   Problem,
+  ProjectFile,
+  ProjectState,
   SayKind,
+  TestRunView,
 } from "@kobayashi/protocol";
 import { FOCUS_LOSS_MIN_MS } from "@kobayashi/protocol";
 import { describeBoard, regionLabels } from "./board.ts";
 import type { Clock } from "./clock.ts";
 import { lineDiff } from "./line-diff.ts";
+import { projectDiff } from "./project-diff.ts";
 import { WaitQueue } from "./wait-queue.ts";
 
 export type AnswerSource = "speech" | "text";
@@ -41,11 +46,17 @@ export type RoundEventInput =
       code: string;
       language: CodeLanguage;
       selection: LineRange | null;
+      file?: string;
+      files?: ProjectFile[];
     } & Answer)
   | { type: "nudge_due"; sinceCheckpointMs: number }
   | { type: "quiet"; quietMs: number }
   | { type: "autocomplete"; on: boolean }
   | { type: "final_code"; code: string; language: CodeLanguage; autocomplete: boolean }
+  | { type: "final_project"; files: ProjectFile[]; autocomplete: boolean }
+  | { type: "tests_run"; built: boolean; passed: number; failed: number; failing: string[] }
+  | { type: "preview_run"; built: boolean }
+  | { type: "final_tests"; built: boolean; passed: number; failed: number; failing: string[] }
   | ({
       type: "board_checkpoint";
       board: string;
@@ -85,6 +96,8 @@ export interface CodeView {
   totalLines: number;
   /** The candidate turned on autocomplete in the editor: reported, never penalised. */
   autocomplete: boolean;
+  /** Runnable rounds: the project's files and their sizes; the diff covers all of them. */
+  files?: { path: string; lines: number }[];
 }
 
 /** Coding rounds: the code as it stands when the round ends, for the final review. */
@@ -95,12 +108,19 @@ export interface FinalCode {
   autocomplete: boolean;
 }
 
+/** Runnable rounds: the project when the round ends, numbered, for the final review. */
+export interface FinalProject {
+  files: { path: string; code: string }[];
+  diffSinceCheckpoint: string;
+  autocomplete: boolean;
+}
+
 /**
  * What `listen` returns to the model during a round. `integrity` lists what the page noticed since
  * the last listen (left the page, pasted, burst typing): for the interviewer to react to in
  * character if it wants; it never decides anything.
  */
-export type RoundListenResult = RoundListenEvent & { integrity?: string[] };
+export type RoundListenResult = RoundListenEvent & { integrity?: string[]; tests?: string[] };
 
 type RoundListenEvent =
   | ({ type: "answer"; remainingSeconds: number } & Answer)
@@ -109,18 +129,25 @@ type RoundListenEvent =
       remainingSeconds: number;
       finalCode?: FinalCode;
       finalBoard?: FinalBoard;
+      finalProject?: FinalProject;
     }
   | { type: "no_start"; afterMs: number; remainingSeconds: number }
   | ({
       type: "checkpoint";
       remainingSeconds: number;
-      selection: (LineRange & { code: string }) | null;
+      selection: (LineRange & { code: string; file?: string }) | null;
     } & Answer &
       CodeView)
   | ({ type: "checkpoint"; remainingSeconds: number } & BoardCheckpoint)
   | ({ type: "nudge_due"; minutesSinceCheckpoint: number; remainingSeconds: number } & WorkView)
   | ({ type: "quiet"; quietMinutes: number; remainingSeconds: number } & WorkView)
-  | { type: "time_up"; remainingSeconds: 0; finalCode?: FinalCode; finalBoard?: FinalBoard };
+  | {
+      type: "time_up";
+      remainingSeconds: 0;
+      finalCode?: FinalCode;
+      finalBoard?: FinalBoard;
+      finalProject?: FinalProject;
+    };
 
 /** A whiteboard checkpoint: the region's shapes as text, and a PNG of the region if the page sent one. */
 type BoardCheckpoint = {
@@ -135,7 +162,7 @@ type Arrival =
   | { type: "no_start"; afterMs: number }
   | ({
       type: "checkpoint";
-      selection: (LineRange & { code: string }) | null;
+      selection: (LineRange & { code: string; file?: string }) | null;
     } & Answer &
       CodeView)
   | ({ type: "checkpoint" } & BoardCheckpoint);
@@ -147,6 +174,12 @@ export interface WorkOptions {
   nudgeAfterMs: number;
   /** How long without anyone speaking (typing or drawing does not count) before `quiet`. */
   quietAfterMs: number;
+  /** Runnable coding rounds: the starting project and the tests the candidate can run. */
+  project?: {
+    stack: ChallengeStack;
+    files: ProjectFile[];
+    visibleTests: { name: string; content: string }[];
+  };
 }
 
 export interface RoundRunOptions {
@@ -183,6 +216,20 @@ interface Workspace {
   /** The candidate is holding the talk key right now. */
   talking: boolean;
   autocomplete: boolean;
+  project: ProjectWork | null;
+}
+
+/** A runnable round's project: files by path, kept in memory and logged at checkpoints and the end. */
+interface ProjectWork {
+  stack: ChallengeStack;
+  files: Map<string, string>;
+  /** The files at the last checkpoint (or the start): diffs are taken against them. */
+  checkpointFiles: Map<string, string>;
+  active: string;
+  visibleTests: { name: string; content: string }[];
+  testing: boolean;
+  lastTests: TestRunView | null;
+  preview: ProjectState["preview"];
 }
 
 /** One running round: its timer and what the candidate has said that `listen` has not returned yet. */
@@ -201,6 +248,8 @@ export class RoundRun {
   #awayAt: number | null = null;
   /** Integrity notes not yet handed to the model. */
   #integrity: string[] = [];
+  /** Test run summaries not yet handed to the model. */
+  #tests: string[] = [];
 
   constructor(opts: RoundRunOptions, roundType: string, minutes: number) {
     this.#opts = opts;
@@ -211,13 +260,16 @@ export class RoundRun {
     const work = opts.coding ?? opts.whiteboard;
     if (work) {
       const { problem, nudgeAfterMs, quietAfterMs } = work;
-      const code = problem.starterCode ?? "";
+      const project = opts.coding?.project ? startProject(opts.coding.project) : null;
+      const code = project
+        ? (project.files.get(project.active) ?? "")
+        : (problem.starterCode ?? "");
       this.#work = {
         kind: opts.coding ? "code" : "board",
         problem,
         nudgeAfterMs,
         code,
-        language: problem.language ?? "python",
+        language: project ? "typescript" : (problem.language ?? "python"),
         checkpointCode: code,
         scene: [],
         image: null,
@@ -229,6 +281,7 @@ export class RoundRun {
         spokeAt: this.#startedAt,
         talking: false,
         autocomplete: false,
+        project,
       };
       this.#log({ type: "problem_set", problem });
     }
@@ -294,6 +347,7 @@ export class RoundRun {
       quietMs: c.talking ? 0 : Math.round(this.#opts.clock.now() - c.spokeAt),
       quietAfterMs: c.quietAfterMs,
       autocomplete: c.autocomplete,
+      project: c.project ? projectState(c.project) : null,
     };
   }
 
@@ -319,10 +373,35 @@ export class RoundRun {
     return { board: describeBoard(c.scene), elements: liveCount(c.scene), image: c.image };
   }
 
-  /** Coding rounds: the whole file now, numbered, for `artifact_get`. */
-  codeArtifact(): { language: CodeLanguage; code: string; totalLines: number } | null {
+  /**
+   * Coding rounds: the whole file now, numbered, for `artifact_get`. Runnable rounds: one file of
+   * the project (`path`, or the one open in the editor) and the list of files.
+   */
+  codeArtifact(path?: string): {
+    language: CodeLanguage;
+    code: string;
+    totalLines: number;
+    file?: string;
+    files?: { path: string; lines: number }[];
+  } | null {
     const c = this.#work;
     if (c?.kind !== "code") return null;
+    if (c.project) {
+      const file = path ?? c.project.active;
+      const content = c.project.files.get(file);
+      if (content === undefined)
+        throw new Error(
+          `the project has no file "${file}"; files: ${[...c.project.files.keys()].join(", ")}`,
+        );
+      const lines = content === "" ? [] : content.split("\n");
+      return {
+        language: c.language,
+        file,
+        code: numbered(lines, 1),
+        totalLines: lines.length,
+        files: fileSizes(c.project.files),
+      };
+    }
     const lines = c.code === "" ? [] : c.code.split("\n");
     return { language: c.language, code: numbered(lines, 1), totalLines: lines.length };
   }
@@ -333,6 +412,77 @@ export class RoundRun {
     if (!c) throw new Error("this round has no problem: it is not a coding or whiteboard round");
     c.problem = problem;
     this.#log({ type: "problem_set", problem });
+  }
+
+  /** Runnable rounds: the project's latest files and the one open in the editor. */
+  updateProject(files: ProjectFile[], active: string, autocomplete: boolean): void {
+    if (this.isEnding()) return;
+    const c = this.#requireWork("code");
+    const p = requireProject(c);
+    p.files = new Map(files.map((f) => [f.path, f.content]));
+    p.active = p.files.has(active) ? active : (files[0]?.path ?? active);
+    c.code = p.files.get(p.active) ?? "";
+    this.#setAutocomplete(autocomplete);
+  }
+
+  /** Runnable rounds: the project's files now (for running tests and building the preview). */
+  projectFiles(): ProjectFile[] | null {
+    const p = this.#work?.project;
+    return p ? [...p.files].map(([path, content]) => ({ path, content })) : null;
+  }
+
+  /** Runnable rounds: a visible test run started; false if one is already running or the round is ending. */
+  startTests(): boolean {
+    const p = this.#work?.project;
+    if (!p || p.testing || this.isEnding()) return false;
+    p.testing = true;
+    return true;
+  }
+
+  /** Runnable rounds: the visible tests finished; Claude gets a one-line summary with the next listen. */
+  finishTests(view: TestRunView): void {
+    const p = this.#work?.project;
+    if (!p) return;
+    p.testing = false;
+    p.lastTests = view;
+    const failing = view.tests.filter((t) => !t.passed).map((t) => t.name);
+    const passed = view.tests.length - failing.length;
+    this.#log({ type: "tests_run", built: view.built, passed, failed: failing.length, failing });
+    if (this.isEnding()) return;
+    this.#tests.push(testSummary(view));
+  }
+
+  /** Runnable rounds: every test on the final project, for the log. */
+  recordFinalTests(result: { built: boolean; tests: { name: string; passed: boolean }[] }): void {
+    const failing = result.tests.filter((t) => !t.passed).map((t) => t.name);
+    this.#log({
+      type: "final_tests",
+      built: result.built,
+      passed: result.tests.length - failing.length,
+      failed: failing.length,
+      failing,
+    });
+  }
+
+  /** Runnable rounds: a preview build started; false if one is already running. */
+  startPreview(): boolean {
+    const p = this.#work?.project;
+    if (!p || p.preview.building || this.isEnding()) return false;
+    p.preview = { ...p.preview, building: true };
+    return true;
+  }
+
+  finishPreview(result: { url: string } | { errors: ProjectState["preview"]["errors"] }): void {
+    const p = this.#work?.project;
+    if (!p) return;
+    const built = "url" in result;
+    p.preview = {
+      building: false,
+      url: built ? result.url : p.preview.url,
+      errors: built ? [] : result.errors,
+      seq: p.preview.seq + 1,
+    };
+    this.#log({ type: "preview_run", built });
   }
 
   /** The editor's latest content. Kept in memory; the log gets it at checkpoints and the end. */
@@ -399,13 +549,20 @@ export class RoundRun {
     language: CodeLanguage,
     selection: LineRange | null,
     autocomplete: boolean,
+    project?: { file: string; files: ProjectFile[] },
   ): void {
     const c = this.#requireWork("code");
     this.#spoke();
     this.#setAutocomplete(autocomplete);
+    const where = project ? { file: project.file, files: project.files } : {};
     if (this.isEnding()) {
-      this.#log({ type: "checkpoint", ...answer, code, language, selection });
+      this.#log({ type: "checkpoint", ...answer, code, language, selection, ...where });
       return;
+    }
+    if (c.project && project) {
+      c.project.files = new Map(project.files.map((f) => [f.path, f.content]));
+      c.project.files.set(project.file, code);
+      c.project.active = project.file;
     }
     c.code = code;
     c.language = language;
@@ -415,16 +572,18 @@ export class RoundRun {
       ? { startLine: selection.startLine, endLine: Math.min(selection.endLine, lines.length) }
       : null;
     c.checkpointCode = code;
+    if (c.project) c.project.checkpointFiles = new Map(c.project.files);
     c.checkpoints += 1;
     c.checkpointAt = this.#opts.clock.now();
     c.nudgedAt = c.checkpointAt;
-    this.#log({ type: "checkpoint", ...answer, code, language, selection: clipped });
+    this.#log({ type: "checkpoint", ...answer, code, language, selection: clipped, ...where });
     this.#arrivals.push({
       type: "checkpoint",
       ...answer,
       ...view,
       selection: clipped
         ? {
+            ...(project ? { file: project.file } : {}),
             ...clipped,
             code: numbered(lines.slice(clipped.startLine - 1, clipped.endLine), clipped.startLine),
           }
@@ -445,11 +604,16 @@ export class RoundRun {
    * aborts.
    */
   async listen(signal: AbortSignal): Promise<RoundListenResult> {
-    const result = await this.#listen(signal);
-    if (this.#integrity.length === 0) return result;
+    const result: RoundListenResult = await this.#listen(signal);
     const integrity = this.#integrity;
+    const tests = this.#tests;
     this.#integrity = [];
-    return { ...result, integrity };
+    this.#tests = [];
+    return {
+      ...result,
+      ...(integrity.length ? { integrity } : {}),
+      ...(tests.length ? { tests } : {}),
+    };
   }
 
   /** Integrity: the page lost focus (away) or got it back. Short absences are not reported. */
@@ -495,6 +659,7 @@ export class RoundRun {
   artifactFile(): { name: string; content: string } | null {
     const c = this.#work;
     if (!c) return null;
+    if (c.kind === "code" && c.project) return null;
     if (c.kind === "code") return { name: `artifact.${EXTENSIONS[c.language]}`, content: c.code };
     const scene = {
       type: "excalidraw",
@@ -609,6 +774,16 @@ export class RoundRun {
 
   #codeView(): CodeView {
     const c = this.#requireWork("code");
+    if (c.project) {
+      const files = fileSizes(c.project.files);
+      return {
+        language: c.language,
+        diffSinceCheckpoint: projectDiff(c.project.checkpointFiles, c.project.files),
+        totalLines: files.reduce((sum, f) => sum + f.lines, 0),
+        autocomplete: c.autocomplete,
+        files,
+      };
+    }
     return {
       language: c.language,
       diffSinceCheckpoint: lineDiff(c.checkpointCode, c.code),
@@ -618,7 +793,7 @@ export class RoundRun {
   }
 
   /** Coding rounds: the final code, logged once, for the model's final review. */
-  #final(): { finalCode?: FinalCode; finalBoard?: FinalBoard } {
+  #final(): { finalCode?: FinalCode; finalBoard?: FinalBoard; finalProject?: FinalProject } {
     const c = this.#work;
     if (!c) return {};
     if (c.kind === "board") {
@@ -632,6 +807,20 @@ export class RoundRun {
           board,
           diffSinceCheckpoint: lineDiff(c.checkpointBoard, board),
           ...(c.image ? { image: c.image } : {}),
+        },
+      };
+    }
+    if (c.project) {
+      const files = [...c.project.files].map(([path, content]) => ({ path, content }));
+      if (!this.#finalLogged) {
+        this.#finalLogged = true;
+        this.#log({ type: "final_project", files, autocomplete: c.autocomplete });
+      }
+      return {
+        finalProject: {
+          files: files.map((f) => ({ path: f.path, code: numbered(f.content.split("\n"), 1) })),
+          diffSinceCheckpoint: projectDiff(c.project.checkpointFiles, c.project.files),
+          autocomplete: c.autocomplete,
         },
       };
     }
@@ -678,6 +867,57 @@ function numbered(lines: string[], first: number): string {
 }
 
 const liveCount = (scene: BoardElement[]) => scene.filter((e) => !e.isDeleted).length;
+
+function startProject(project: NonNullable<WorkOptions["project"]>): ProjectWork {
+  const files = new Map(project.files.map((f) => [f.path, f.content]));
+  return {
+    stack: project.stack,
+    files,
+    checkpointFiles: new Map(files),
+    active: files.has("src/App.tsx") ? "src/App.tsx" : (project.files[0]?.path ?? "src/App.tsx"),
+    visibleTests: project.visibleTests,
+    testing: false,
+    lastTests: null,
+    preview: { building: false, url: null, errors: [], seq: 0 },
+  };
+}
+
+function projectState(p: ProjectWork): ProjectState {
+  return {
+    stack: p.stack,
+    files: [...p.files].map(([path, content]) => ({ path, content })),
+    active: p.active,
+    visibleTests: p.visibleTests,
+    testing: p.testing,
+    lastTests: p.lastTests,
+    preview: p.preview,
+  };
+}
+
+function requireProject(c: Workspace): ProjectWork {
+  if (!c.project) throw new Error("this coding round has no runnable project");
+  return c.project;
+}
+
+function fileSizes(files: Map<string, string>): { path: string; lines: number }[] {
+  return [...files]
+    .map(([path, content]) => ({ path, lines: content === "" ? 0 : content.split("\n").length }))
+    .sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/** One line for Claude: how the candidate's own test run went. */
+function testSummary(view: TestRunView): string {
+  if (!view.built) {
+    const first = view.buildErrors[0];
+    const where = first?.file ? `${first.file}${first.line ? `:${first.line}` : ""}: ` : "";
+    return `ran the visible tests: the project does not build (${where}${first?.text ?? "build failed"})`;
+  }
+  if (view.timedOut) return "ran the visible tests: they did not finish within the time limit";
+  const failing = view.tests.filter((t) => !t.passed);
+  const passing = view.tests.length - failing.length;
+  const names = failing.map((t) => `"${t.name}"`).join(", ");
+  return `ran the visible tests: ${passing} of ${view.tests.length} passing${failing.length ? `; failing: ${names}` : ""}`;
+}
 
 /** File extensions for rounds/<n>/artifact.* */
 const EXTENSIONS: Record<CodeLanguage, string> = {

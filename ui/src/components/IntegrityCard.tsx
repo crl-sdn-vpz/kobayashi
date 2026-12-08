@@ -24,6 +24,9 @@ export function IntegrityCard({
         <li>{s.pastes(report.pastes, report.pastedChars)}</li>
         {report.typingBursts > 0 && <li>{s.bursts(report.typingBursts)}</li>}
         {report.silentThenFluent > 0 && <li>{s.silent(report.silentThenFluent)}</li>}
+        {(report.testRuns > 0 || report.previewRuns > 0) && (
+          <li>{s.runs(report.testRuns, report.previewRuns)}</li>
+        )}
         <li>{report.selfDeclared ? s.declared : s.notDeclared}</li>
       </ul>
       {!report.selfDeclared && (

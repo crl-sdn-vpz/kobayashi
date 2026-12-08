@@ -307,6 +307,9 @@ export interface IntegrityReport {
   typingBursts: number;
   /** Answers that started after a long silence and ran long and fluent. */
   silentThenFluent: number;
+  /** Runnable coding rounds: visible test runs and preview builds the candidate asked for. */
+  testRuns: number;
+  previewRuns: number;
   /** The candidate's own statement: true = no outside help; null = not answered. */
   selfDeclared: boolean | null;
 }
@@ -375,7 +378,7 @@ export const resourceUploadSchema = z.object({
  */
 export const CHALLENGE_MAX_BYTES = 300_000;
 export const CHALLENGE_SOURCE_EXTENSIONS = [".ts", ".tsx", ".css", ".json"] as const;
-const sourcePathSchema = z
+export const sourcePathSchema = z
   .string()
   .regex(
     /^src\/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*\/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*$/,
@@ -450,3 +453,17 @@ export type ChallengeInput = z.input<typeof challengeSchema>;
 
 /** Every test's name starts with the requirement it checks: "R2: shows Loading… first". */
 export const REQUIREMENT_LABEL = /^R(\d+):\s/;
+
+/** A runnable round's project, as the candidate edits it: at most this many files under src/. */
+export const PROJECT_MAX_FILES = 30;
+export const projectFilesSchema = z
+  .array(challengeSourceFileSchema)
+  .min(1)
+  .max(PROJECT_MAX_FILES)
+  .refine((files) => new Set(files.map((f) => f.path)).size === files.length, {
+    message: "file paths must be unique",
+  })
+  .refine((files) => JSON.stringify(files).length <= CHALLENGE_MAX_BYTES, {
+    message: `the project must stay under ${CHALLENGE_MAX_BYTES / 1000} KB`,
+  });
+export type ProjectFile = z.infer<typeof challengeSourceFileSchema>;
