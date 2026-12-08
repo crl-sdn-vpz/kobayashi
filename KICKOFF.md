@@ -1,0 +1,176 @@
+# Kobayashi — Project Kickoff
+
+Read this file fully before writing code. It is the source of truth for scope and decisions.
+Fuller reasoning: Product & Build Brief — https://claude.ai/artifact/D4j1cFygdHy4dnoKa3RSfm
+Screens to build against: Application Mockups — https://claude.ai/artifact/1Xsm2atsr8jY6kHws1ngtf
+
+## What we are building
+
+Kobayashi is an interview simulator for engineers that runs inside the user's own AI tool.
+The user briefs it (role, job description or topics, optional company and resources), it
+builds a realistic interview loop, and runs each round against a clock with a spoken
+interviewer. Every round ends PASS or REJECTED with evidence.
+
+Three parts:
+
+1. **Skill** (`skill/`) — markdown that makes the model the interviewer: conduct, round
+   playbooks, rubrics, research and feedback formats.
+2. **Local MCP server** (`server/`) — owns sessions, timers, the event log and storage.
+   Speaks MCP over stdio to the host and HTTP + WebSocket to the UI.
+3. **Simulator UI** (`ui/`) — a localhost page: timer, interviewer presence, microphone,
+   speech output, transcript, code editor, whiteboard.
+
+The model never runs inside Kobayashi. All reasoning happens in the user's Claude session.
+Kobayashi has no API key and makes no model calls.
+
+## Decisions already made (do not reopen)
+
+| Topic | Decision |
+| --- | --- |
+| Hosts | Claude Code first, Claude Desktop later (M6) |
+| Voice | Kobayashi's own, in the UI. Browser built-in speech (Web Speech API for input, speechSynthesis for output). Push-to-talk on Space |
+| Languages | English only in v1. Keep strings and speech locale in one config so others can be added |
+| Technical rounds | Hybrid checkpoints: user-declared checkpoint (primary), interviewer nudge after 10 minutes of silence, final review always |
+| Code execution | None in v1. The interviewer evaluates by reading and asks the user to trace cases aloud |
+| Verdict | Binary. The plan marks signals must-have or nice-to-have for the seniority in the briefing. One unmet must-have = REJECTED |
+| Integrity | Reported, never enforced. Focus loss, paste events, typing bursts, self-declaration. Never changes the verdict automatically |
+| Storage | Plain files under `~/.kobayashi/sessions/<session-id>/` |
+| Theme | Light only for now |
+| Distribution | Personal tool now; keep it clean enough to become a product |
+
+## Stack and repository layout
+
+TypeScript everywhere, one repository, pnpm workspaces.
+
+```
+kobayashi/
+  KICKOFF.md            this file
+  CLAUDE.md             working rules for Claude Code (create in M0)
+  skill/
+    SKILL.md            entry point: intake, rules of the simulator, when to call each tool
+    interviewer.md      persona and conduct
+    rounds/             questionnaire.md, coding.md, whiteboard.md, behavioural.md, assessment.md
+    rubrics.md          writing signals, gathering evidence, deciding the verdict
+    research.md         looking up a company's process, labelling confidence, citing sources
+    feedback.md         debrief format
+  server/               MCP server (stdio) + local HTTP/WebSocket server
+    src/tools/          one file per MCP tool
+    src/engine/         round engine: timer, event log, checkpoint and nudge logic
+    src/store/          session files
+  ui/                   React + Vite. Monaco (M3), Excalidraw (M4)
+  docs/spikes/          one short markdown note per spike
+```
+
+Use the official MCP TypeScript SDK. Look up its current API in the docs before writing
+server code; do not rely on memory for SDK details or for Claude Code's plugin and skill
+packaging.
+
+## MCP tool surface
+
+| Tool | Purpose |
+| --- | --- |
+| `session_create`, `session_list`, `session_load` | Create from a briefing, list, load or copy a session |
+| `research_save` | Store findings about the company's process, with source links |
+| `plan_save` | Store accepted rounds and rubrics |
+| `round_start` | Start the timer and open the UI on the right view |
+| `say` | Send the interviewer's next line to the UI to show and speak |
+| `listen` | Wait for the next event and return it |
+| `artifact_get` | Read the current code or board on demand |
+| `round_end` | Stop the timer, save verdict and feedback |
+
+`listen` returns one typed event: `answer` (transcript), `checkpoint` (transcript + code diff
+or board region), `nudge_due`, `still_waiting`, `time_up`, `ended_by_user`. A round is a loop
+of `say` then `listen`. The model never polls and never tracks time itself.
+
+## Session files
+
+```
+~/.kobayashi/sessions/<id>/
+  session.json          role, company, created, status, copiedFrom
+  briefing.md           job description or topics, known questions, notes
+  resources/            uploaded study material, saved links
+  research.md           findings with sources
+  plan.json             rounds: type, minutes, focus, signals (mustHave flag), problem seed
+  rounds/<n>/events.jsonl   append-only log; the source of truth for a round
+  rounds/<n>/artifact.*     final code file or whiteboard scene
+  rounds/<n>/verdict.json   verdict, signal results with quoted evidence, practice advice
+```
+
+## Design tokens
+
+| Role | Value |
+| --- | --- |
+| Ground / panel / rule | `#F5F3EA` / `#EDEADC` / `#A9CAD3` |
+| Ink / muted | `#173F4E` / `#456570` |
+| Primary action, labels, PASS | `#235A6E` |
+| Progress line, interviewer presence | `#EC8670` |
+| Timer, REJECTED | `#A83E28` |
+| Active round, checkpoint selection | `#F7E2CC` |
+| Fonts | Barlow (headings, labels, timers), Open Sans (body), Source Code Pro (code) |
+
+Labels are uppercase Barlow with letter-spacing. Spec data uses "LABEL: value" rows.
+Do not copy any film or TV interface; the mockups are the reference.
+
+## Milestones
+
+### M0 — Spikes (do first; write findings to `docs/spikes/`)
+
+1. **Blocking `listen`.** How long can an MCP tool call stay open in Claude Code before it
+   times out? Build a toy server with a tool that sleeps. Decide the `still_waiting` interval.
+2. **Browser speech.** A bare localhost page: push-to-talk transcription and spoken output in
+   Chrome. Note accuracy on technical vocabulary, latency, and that Chrome's recognition
+   sends audio to a remote service.
+3. **Skill packaging.** Confirm from current docs how a skill plus an MCP server are installed
+   together in Claude Code (plugin or project config) and record the steps.
+
+Exit: three notes, each ending in a decision. Stop and report before M1 if any spike
+contradicts the architecture above.
+
+### M1 — Text-only loop (no UI)
+
+- Server with `session_*`, `research_save`, `plan_save`, `round_start`, `say`, `listen`, `round_end`.
+  In M1, `say` and `listen` go through the terminal conversation: `listen` returns the user's
+  typed answer passed in by the model.
+- Round engine with timer, event log, `time_up`.
+- Skill: `SKILL.md`, `interviewer.md`, `rounds/questionnaire.md`, `rubrics.md`, `research.md`, `feedback.md`.
+
+Exit: in Claude Code, "start a Kobayashi session" runs intake, researches a named company,
+proposes a plan, runs one timed questionnaire round one question at a time, and writes
+`verdict.json` with quoted evidence.
+
+### M2 — Simulator UI and voice
+Localhost page opened by `round_start`. Briefing, plan, voice round and debrief screens
+from the mockups. WebSocket between server and UI. Push-to-talk in, speech out, live transcript.
+
+### M3 — Coding round
+Monaco editor, checkpoint selection, diff since the last checkpoint sent with the `checkpoint`
+event, 10-minute nudge. No execution.
+
+### M4 — Whiteboard round
+Excalidraw canvas, region selection for checkpoints, scene exported as structured text
+(boxes, labels, connections) plus an image.
+
+### M5 — Debrief and reuse
+Signals with evidence, integrity report, practice tips and resources before each round,
+copy a session, retry a round with a new problem.
+
+### M6 — Claude Desktop
+Package the server as a desktop extension. Render the UI as an MCP App where possible.
+Spike first: microphone access inside the MCP App iframe; fall back to the localhost page.
+
+## Working rules
+
+- One milestone at a time. At the end of each, stop, summarise what works, and wait.
+- Small commits with clear messages. Tests for the round engine and the store from M1.
+- The interviewer's behaviour lives in `skill/` markdown, never hard-coded in the server.
+- Nothing leaves the machine except what the host model and the browser's speech service
+  already send. No telemetry.
+- When a decision here turns out to be wrong, say so and propose the change; do not work
+  around it silently.
+
+## First prompt
+
+> Read KICKOFF.md. Create CLAUDE.md with the working rules and stack, scaffold the pnpm
+> workspace, then run the three M0 spikes and write their notes to docs/spikes/. Check the
+> current MCP TypeScript SDK and Claude Code docs before writing server or packaging code.
+> Stop and report when M0 is done.
