@@ -28,7 +28,9 @@ of truth for scope and decisions; read it before starting a milestone. Spike fin
 - Ships as one Claude Code plugin (skill + MCP server); see docs/spikes/03-skill-packaging.md.
   Dev loop: `claude --plugin-dir <plugin root>`.
 - Timing uses a monotonic clock (`performance.now()`); `Date` is for log timestamps only.
-- Biome for format and lint, `tsc` for typechecking. `just check` runs everything.
+- Biome for format and lint (not Markdown), `tsc` for typechecking, `node --test` for tests.
+  `just check` runs everything; `just play` bundles the server and starts Claude Code with this repo
+  loaded as the plugin. Sessions go to `~/.kobayashi` unless `KOBAYASHI_HOME` is set.
 - Browser speech only: Web Speech API in, `speechSynthesis` out, push-to-talk on Space. English only;
   strings and speech locale live in one config.
 
