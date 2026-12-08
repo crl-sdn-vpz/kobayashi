@@ -27,11 +27,11 @@ Kobayashi has no API key and makes no model calls.
 
 | Topic | Decision |
 | --- | --- |
-| Hosts | Claude Code first, Claude Desktop later (M6) |
+| Hosts | Claude Code first, Claude Desktop later (M7) |
 | Voice | Kobayashi's own, in the UI. Browser built-in speech (Web Speech API for input, speechSynthesis for output). Push-to-talk on Space |
 | Languages | English only in v1. Keep strings and speech locale in one config so others can be added |
 | Technical rounds | Hybrid checkpoints: user-declared checkpoint (primary), interviewer nudge after 10 minutes of silence, final review always |
-| Code execution | None in v1. The interviewer evaluates by reading and asks the user to trace cases aloud |
+| Code execution | On the user's machine, never through the model: browser stacks in the page, backend stacks as limited local processes, from challenge folders and prepared kits. Frontend and backend only in v1; databases, containers and Linux rounds in v2 (changed 2026-12-08, docs/adr/0004; was: none in v1) |
 | Verdict | Binary. The plan marks signals must-have or nice-to-have for the seniority in the briefing. One unmet must-have = REJECTED |
 | Integrity | Reported, never enforced. Focus loss, paste events, typing bursts, self-declaration. Never changes the verdict automatically |
 | Storage | Plain files under `~/.kobayashi/sessions/<session-id>/` |
@@ -54,11 +54,13 @@ kobayashi/
     rubrics.md          writing signals, gathering evidence, deciding the verdict
     research.md         looking up a company's process, labelling confidence, citing sources
     feedback.md         debrief format
+  challenges/<id>/      runnable challenges: challenge.json, files/, tests/, solution/, mock/ (M6)
+  kits/                 pinned dependencies per stack, installed with Kobayashi (M6)
   server/               MCP server (stdio) + local HTTP/WebSocket server
     src/tools/          one file per MCP tool
     src/engine/         round engine: timer, event log, checkpoint and nudge logic
     src/store/          session files
-  ui/                   React + Vite. Monaco (M3), Excalidraw (M4)
+  ui/                   React + Vite. Monaco (M3), Excalidraw (M4), runners and preview (M6)
   docs/spikes/          one short markdown note per spike
 ```
 
@@ -79,7 +81,8 @@ packaging.
 | `problem_set` | Coding rounds: change the problem beside the editor, e.g. part 2 (added in M3) |
 | `prep_save` | Tips and resources shown on the plan before a round, from the plan and earlier results (added in M5) |
 | `listen` | Wait for the next event and return it |
-| `artifact_get` | Read the current code (M3, numbered lines) or board (M4) on demand |
+| `artifact_get` | Read the current code (M3, numbered lines; M6: the file tree or one file) or board (M4) on demand |
+| `challenge_list` | Library challenges that fit a stack, level and tags, minus those used before (M6) |
 | `round_end` | Stop the timer, save verdict and feedback |
 
 `listen` returns one typed event: `answer` (transcript), `checkpoint` (transcript + code diff
@@ -92,6 +95,8 @@ Between rounds, `listen` also returns what the user does in the page: `briefing_
 `session_ended` (browser-driven flow, decided 2026-12-08, docs/adr/0001).
 `listen` has no idle timeout: it returns only when the user acts or the round's clock needs the
 model, so an idle session uses no tokens (docs/adr/0002; this replaced `still_waiting`).
+From M6, runs and test results never wake the model either: they ride on the next `listen`
+result as a summary, and the final review gets the hidden tests' results (docs/adr/0004).
 
 ## Session files
 
@@ -104,6 +109,7 @@ model, so an idle session uses no tokens (docs/adr/0002; this replaced `still_wa
   plan.json             rounds: type, minutes, focus, signals (mustHave flag), problem seed
   rounds/<n>/events.jsonl   append-only log; the source of truth for a round
   rounds/<n>/artifact.*     final code file or whiteboard scene
+  rounds/<n>/workspace/     M6: the candidate's project in a runnable challenge (its final state is the artifact)
   rounds/<n>/verdict.json   verdict, signal results with quoted evidence, practice advice
 ```
 
@@ -165,9 +171,27 @@ Excalidraw canvas, region selection for checkpoints, scene exported as structure
 Signals with evidence, integrity report, practice tips and resources before each round,
 copy a session, retry a round with a new problem.
 
-### M6 — Claude Desktop
-Package the server as a desktop extension. Render the UI as an MCP App where possible.
-Spike first: microphone access inside the MCP App iframe; fall back to the localhost page.
+### M6 — Runnable challenges (added 2026-12-08, docs/adr/0004)
+Challenge folders and a first library; multi-file editor with file tree and tabs; Run, Test and
+output panel; checkpoints carry every changed file's diff; run and test summaries on the next
+`listen` result; hidden tests at the end; plans say whether running code is allowed.
+Steps, each ending in a working state: (1) folders, library and multi-file editor;
+(2) TypeScript/JavaScript in a browser worker; (3) React with a preview frame and a mock API;
+(4) Node backends as limited local processes; (5) Python (FastAPI) after a one-time setup the
+user agrees to. Ask for each new dependency when its step comes.
+
+### M7 — Claude Desktop
+Package the server as a desktop extension, with the challenge kits. Render the UI as an MCP App
+where possible. Spike first: microphone access inside the MCP App iframe; fall back to the
+localhost page.
+
+## Later (v2)
+
+Not scheduled; collected here so they are not lost.
+- Database rounds (SQL, schema design), with Postgres or SQLite.
+- Local containers (Docker or Podman): any stack, no network, real isolation.
+- Linux and sysadmin rounds with a terminal.
+- More languages and frameworks beyond the first stacks.
 
 ## Working rules
 
