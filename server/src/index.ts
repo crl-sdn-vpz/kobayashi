@@ -1,7 +1,17 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { App } from "./app/app.ts";
-import { APP_MODE, KOBAYASHI_HOME, OPEN_BROWSER, UI_DIR, UI_PORT, UI_TOKEN } from "./config.ts";
+import { Challenges } from "./challenge/challenges.ts";
+import {
+  APP_MODE,
+  EXAMPLES_DIR,
+  KITS_DIR,
+  KOBAYASHI_HOME,
+  OPEN_BROWSER,
+  UI_DIR,
+  UI_PORT,
+  UI_TOKEN,
+} from "./config.ts";
 import { ActiveRounds } from "./engine/active-rounds.ts";
 import { systemClock } from "./engine/clock.ts";
 import { Inbox } from "./engine/inbox.ts";
@@ -12,6 +22,7 @@ import { registerPlanSave } from "./tools/plan-save.ts";
 import { registerResearchSave } from "./tools/research-save.ts";
 import { registerRoundEnd } from "./tools/round-end.ts";
 import { registerArtifactGet } from "./tools/artifact-get.ts";
+import { registerChallengeSave } from "./tools/challenge-save.ts";
 import { registerPrepSave } from "./tools/prep-save.ts";
 import { registerProblemSet } from "./tools/problem-set.ts";
 import { registerRoundStart } from "./tools/round-start.ts";
@@ -67,6 +78,7 @@ const deps: ToolDeps = {
     open: openPage,
   },
   clock: systemClock,
+  challenges: new Challenges({ store, kitsDir: KITS_DIR, examplesDir: EXAMPLES_DIR }),
 };
 
 serveStdio(() => {
@@ -81,6 +93,7 @@ serveStdio(() => {
     registerRoundStart,
     registerProblemSet,
     registerPrepSave,
+    registerChallengeSave,
     registerArtifactGet,
     registerSay,
     registerListen,

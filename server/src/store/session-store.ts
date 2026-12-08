@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import {
   appendFileSync,
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -9,9 +10,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { challengeExample, readChallenge, writeChallenge } from "../challenge/folder.ts";
 import { KobayashiError } from "../errors.ts";
 import {
   type Briefing,
+  type Challenge,
   briefingSchema,
   type Plan,
   type Prep,
@@ -118,6 +121,12 @@ export class SessionStore {
     const session = { ...copy, repeatQuestions };
     writeJson(join(this.#dir(copy.id), "session.json"), session);
     this.savePlan(copy.id, { ...plan, status: "accepted" });
+    if (repeatQuestions)
+      plan.rounds.forEach((_, i) => {
+        const from = join(this.roundDir(id, i + 1), "challenge");
+        if (existsSync(from))
+          cpSync(from, join(this.roundDir(copy.id, i + 1), "challenge"), { recursive: true });
+      });
     return this.session(copy.id);
   }
 
@@ -176,6 +185,49 @@ export class SessionStore {
   prep(id: string, round: number): Prep | null {
     const path = join(this.roundDir(id, round), "prep.json");
     return existsSync(path) ? prepSchema.parse(JSON.parse(readFileSync(path, "utf8"))) : null;
+  }
+
+  /**
+   * rounds/<n>/challenge/: the runnable problem for a coding round, saved once it passed the
+   * server's checks; `example` names the built-in example used as the fallback.
+   */
+  saveChallenge(id: string, round: number, challenge: Challenge, example?: string): string {
+    const dir = join(this.roundDir(id, round), "challenge");
+    writeChallenge(dir, challenge, example);
+    return dir;
+  }
+
+  challenge(id: string, round: number): Challenge | null {
+    const dir = join(this.roundDir(id, round), "challenge");
+    return existsSync(join(dir, "challenge.json")) ? readChallenge(dir) : null;
+  }
+
+  /** ready: Claude's problem passed the checks; example: the fallback; null: none saved yet. */
+  challengeStatus(id: string, round: number): "ready" | "example" | null {
+    const dir = join(this.roundDir(id, round), "challenge");
+    if (!existsSync(join(dir, "challenge.json"))) return null;
+    return challengeExample(dir) ? "example" : "ready";
+  }
+
+  /** Each challenge_save check, so the number of failed attempts survives a restart. */
+  recordChallengeCheck(
+    id: string,
+    round: number,
+    check: { ok: boolean; failures: string[] },
+  ): void {
+    const dir = this.roundDir(id, round);
+    mkdirSync(dir, { recursive: true });
+    const line = { t: this.#now().toISOString(), ...check };
+    appendFileSync(join(dir, "challenge-checks.jsonl"), `${JSON.stringify(line)}\n`);
+  }
+
+  failedChallengeChecks(id: string, round: number): number {
+    const path = join(this.roundDir(id, round), "challenge-checks.jsonl");
+    if (!existsSync(path)) return 0;
+    return readFileSync(path, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .filter((line) => !(JSON.parse(line) as { ok: boolean }).ok).length;
   }
 
   /** rounds/<n>/artifact.*: the final code or board. */

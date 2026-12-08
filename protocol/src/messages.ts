@@ -204,6 +204,11 @@ export interface CurrentSession {
     verdict: VerdictFile | null;
     /** What to do before this round: written by Claude, null until it has. */
     prep: Prep | null;
+    /**
+     * Runnable coding rounds: Claude is writing the problem (preparing), it passed the server's
+     * checks (ready), or a built-in example replaced it (example). Null for other rounds.
+     */
+    challenge: "preparing" | "ready" | "example" | null;
     /** From the round's event log; null before it starts. */
     integrity: IntegrityReport | null;
   }[];

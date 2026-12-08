@@ -18,6 +18,12 @@ export const KEEPALIVE_MS = 5 * 60_000;
  */
 export const UI_DIR = fileURLToPath(new URL("../../ui/dist/", import.meta.url));
 
+/** Base projects, test setup and pinned packages per challenge stack (docs/adr/0004). */
+export const KITS_DIR = fileURLToPath(new URL("../../kits/", import.meta.url));
+
+/** Hand-written challenges: models for Claude, the fallback, and fixtures for the checks. */
+export const EXAMPLES_DIR = fileURLToPath(new URL("../../challenges/examples/", import.meta.url));
+
 /** Started by the kobayashi launcher: ending the session in the page also stops Claude. */
 export const APP_MODE = process.env.KOBAYASHI_APP === "1";
 

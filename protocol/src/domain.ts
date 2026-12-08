@@ -18,6 +18,10 @@ export type RoundType = (typeof ROUND_TYPES)[number];
 /** Round types the simulator can run today: each needs a playbook in skills/kobayashi/rounds/. */
 export const RUNNABLE_ROUND_TYPES: readonly RoundType[] = ["questionnaire", "coding", "whiteboard"];
 
+/** Stacks a coding round's problem can be written for, so its code runs (docs/adr/0004). */
+export const CHALLENGE_STACKS = ["react"] as const;
+export type ChallengeStack = (typeof CHALLENGE_STACKS)[number];
+
 /** Languages the coding round's editor highlights (Monaco language ids). */
 export const CODE_LANGUAGES = [
   "python",
@@ -170,6 +174,12 @@ export const plannedRoundSchema = z
     focus: z.string().min(1).describe("What the round covers"),
     signals: z.array(signalSchema).min(1),
     problemSeed: z.string().min(1).optional().describe("Problem or question theme to start from"),
+    stack: z
+      .enum(CHALLENGE_STACKS)
+      .optional()
+      .describe(
+        "Coding rounds only: the stack of a runnable problem, written with challenge_save once the plan is accepted. Omit for a reading-only coding round",
+      ),
     vocabulary: z
       .array(z.string().min(1))
       .max(50)
@@ -358,3 +368,85 @@ export const resourceUploadSchema = z.object({
     .max(Math.ceil((RESOURCE_MAX_BYTES * 4) / 3) + 4)
     .regex(/^[A-Za-z0-9+/]*={0,2}$/),
 });
+
+/**
+ * A runnable coding problem (docs/adr/0004): starting files over the stack's base project, tests
+ * and a reference solution. Saved in rounds/<n>/challenge/ once the server's checks pass.
+ */
+export const CHALLENGE_MAX_BYTES = 300_000;
+export const CHALLENGE_SOURCE_EXTENSIONS = [".ts", ".tsx", ".css", ".json"] as const;
+const sourcePathSchema = z
+  .string()
+  .regex(
+    /^src\/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*\/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*$/,
+    "a path under src/, e.g. src/App.tsx",
+  )
+  .refine((p) => CHALLENGE_SOURCE_EXTENSIONS.some((ext) => p.endsWith(ext)), {
+    message: `only ${CHALLENGE_SOURCE_EXTENSIONS.join(", ")} files`,
+  })
+  .refine((p) => p !== "src/main.tsx", { message: "src/main.tsx belongs to the base project" });
+export const challengeSourceFileSchema = z.object({
+  path: sourcePathSchema,
+  content: z.string().max(50_000),
+});
+export const challengeTestFileSchema = z.object({
+  name: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]+\.test\.tsx?$/, "a file name such as app.test.tsx")
+    .describe("Saved as tests/visible/<name> or tests/hidden/<name>"),
+  content: z.string().max(50_000),
+});
+export const mockRouteSchema = z.object({
+  method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]).default("GET"),
+  path: z
+    .string()
+    .regex(/^\/[A-Za-z0-9_\-/:.]*$/)
+    .describe("e.g. /api/users or /api/users/:id"),
+  query: z
+    .record(z.string(), z.union([z.string(), z.number()]))
+    .optional()
+    .describe("Only requests with these query values match"),
+  status: z.number().int().min(100).max(599).default(200),
+  body: z.unknown().optional().describe("JSON, or a string sent as text"),
+  delayMs: z.number().int().min(0).max(5000).optional(),
+});
+export const challengeSchema = z
+  .object({
+    title: z.string().min(1).max(200),
+    statement: z.string().min(1).max(4000).describe("The task as the interviewer would state it"),
+    requirements: z
+      .array(z.string().min(1).max(500))
+      .min(1)
+      .max(10)
+      .describe("Numbered R1, R2, … in this order; every test names the one it checks"),
+    stack: z.enum(CHALLENGE_STACKS),
+    files: z
+      .array(challengeSourceFileSchema)
+      .min(1)
+      .max(20)
+      .describe("Starting files laid over the base project; src/App.tsx is the entry component"),
+    visibleTests: z.array(challengeTestFileSchema).min(1).max(5),
+    hiddenTests: z.array(challengeTestFileSchema).min(1).max(10),
+    solution: z
+      .array(challengeSourceFileSchema)
+      .min(1)
+      .max(20)
+      .describe("Files laid over the starting files that make every test pass"),
+    mock: z
+      .object({ routes: z.array(mockRouteSchema).max(50) })
+      .optional()
+      .describe("The mock HTTP API that fetch reaches in tests"),
+  })
+  .refine(
+    (c) =>
+      JSON.stringify([c.files, c.visibleTests, c.hiddenTests, c.solution, c.mock]).length <=
+      CHALLENGE_MAX_BYTES,
+    {
+      message: `files, tests, solution and mock together must stay under ${CHALLENGE_MAX_BYTES / 1000} KB`,
+    },
+  );
+export type Challenge = z.infer<typeof challengeSchema>;
+export type ChallengeInput = z.input<typeof challengeSchema>;
+
+/** Every test's name starts with the requirement it checks: "R2: shows Loading… first". */
+export const REQUIREMENT_LABEL = /^R(\d+):\s/;

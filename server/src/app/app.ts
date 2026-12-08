@@ -316,6 +316,9 @@ export class App {
         state,
         verdict: state === "done" ? store.verdict(sessionId, i + 1) : null,
         prep: store.prep(sessionId, i + 1),
+        challenge: plan?.rounds[i]?.stack
+          ? (store.challengeStatus(sessionId, i + 1) ?? "preparing")
+          : null,
         integrity: state === "not_started" ? null : integrityReport(store.events(sessionId, i + 1)),
       })),
       resources: store.resources(sessionId),

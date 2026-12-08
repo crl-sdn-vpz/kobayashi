@@ -123,6 +123,12 @@ export const strings = {
     start: "Start round →",
     upNext: "UP NEXT",
     notAvailable: "NOT AVAILABLE YET",
+    stacks: { react: "React" },
+    challenge: {
+      preparing: "PREPARING THE PROBLEM…",
+      ready: "PROBLEM READY",
+      example: "PROBLEM READY",
+    },
     proposed: "PROPOSED PLAN",
     accept: "Accept plan",
     changeLabel: "Or ask for changes",

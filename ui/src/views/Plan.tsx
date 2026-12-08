@@ -105,6 +105,13 @@ export function PlanView({
                     <span>{round.title}</span>
                     <span>
                       {round.focus} · {round.type}
+                      {round.stack && ` · ${s.stacks[round.stack]}`}
+                      {accepted && state?.state === "not_started" && state.challenge && (
+                        <span className="label challenge-status">
+                          {" "}
+                          · {s.challenge[state.challenge]}
+                        </span>
+                      )}
                     </span>
                   </div>
                   <span className="mins">{round.minutes} min</span>
