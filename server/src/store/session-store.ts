@@ -42,7 +42,12 @@ export class SessionStore {
     this.#now = now;
   }
 
-  create(briefing: Briefing): Session {
+  /**
+   * Creates a session. With `copiedFrom`, it records the original and, when the company is the
+   * same, reuses its research so Claude does not search again.
+   */
+  create(briefing: Briefing, copiedFrom: string | null = null): Session {
+    const original = copiedFrom ? this.session(copiedFrom) : null;
     const created = this.#now();
     const slug = slugify(briefing.company ?? briefing.role);
     const id = `${created.toISOString().slice(0, 10)}-${slug}-${randomBytes(2).toString("hex")}`;
@@ -53,7 +58,7 @@ export class SessionStore {
       company: briefing.company ?? null,
       created: created.toISOString(),
       status: "briefed",
-      copiedFrom: null,
+      copiedFrom,
     };
     const dir = this.#dir(id);
     mkdirSync(join(dir, "resources"), { recursive: true });
@@ -62,6 +67,10 @@ export class SessionStore {
     writeJson(join(dir, "briefing.json"), briefing);
     if (briefing.links?.length)
       writeFileSync(join(dir, "resources", "links.md"), renderLinks("Links", briefing.links));
+    const research = original ? this.readText(original.id, "research.md") : null;
+    if (original && research !== null && original.company === session.company) {
+      writeFileSync(join(dir, "research.md"), research);
+    }
     return session;
   }
 

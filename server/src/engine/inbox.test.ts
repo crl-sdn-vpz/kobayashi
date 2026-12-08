@@ -6,7 +6,7 @@ import { Inbox } from "./inbox.ts";
 describe("Inbox", () => {
   it("returns browser actions in order", async () => {
     const inbox = new Inbox(new FakeClock());
-    inbox.push({ type: "briefing_submitted", sessionId: "s-1" });
+    inbox.push({ type: "briefing_submitted", sessionId: "s-1", researchCopied: false });
     inbox.push({ type: "plan_accepted", sessionId: "s-1" });
     const signal = new AbortController().signal;
     assert.equal((await inbox.listen(signal)).type, "briefing_submitted");

@@ -27,6 +27,10 @@ of truth for scope and decisions; read it before starting a milestone. Spike fin
   memory for SDK, plugin or skill packaging details.
 - Ships as one Claude Code plugin (skill + MCP server); see docs/spikes/03-skill-packaging.md.
   Dev loop: `claude --plugin-dir <plugin root>`.
+- Two ways to run (docs/adr/0003): `just run` / `bin/kobayashi.mjs` is app mode (Claude Code headless
+  with `-p`, the page only; ending the session stops Claude and the server); `just play` is an
+  interactive Claude Code session (ending the session leaves Claude running). The MCP server exits
+  when its stdin closes and tells the page (`shutdown`).
 - Timing uses a monotonic clock (`performance.now()`); `Date` is for log timestamps only.
 - Biome for format and lint (not Markdown), `tsc` for typechecking, `node --test` for tests.
   `just check` runs everything; `just play` bundles the server and starts Claude Code with this repo

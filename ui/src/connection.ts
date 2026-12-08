@@ -6,6 +6,8 @@ export interface ServerConnection {
   /** performance.now() when `state` arrived; countdowns run from here. */
   receivedAt: number;
   connected: boolean;
+  /** The server stopped on purpose (Claude exited): stop reconnecting. */
+  shutdown: boolean;
   error: string | null;
   send: (message: ClientMessage) => void;
   onSpeak: (listener: (text: string) => void) => () => void;
@@ -18,6 +20,7 @@ export function useServer(): ServerConnection {
   const [state, setState] = useState<AppState | null>(null);
   const [receivedAt, setReceivedAt] = useState(0);
   const [connected, setConnected] = useState(false);
+  const [shutdown, setShutdown] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const socket = useRef<WebSocket | null>(null);
   const speakListeners = useRef(new Set<(text: string) => void>());
@@ -40,6 +43,9 @@ export function useServer(): ServerConnection {
           setReceivedAt(performance.now());
         } else if (message.type === "speak") {
           for (const listener of speakListeners.current) listener(message.text);
+        } else if (message.type === "shutdown") {
+          closed = true;
+          setShutdown(true);
         } else {
           setError(message.message);
         }
@@ -72,5 +78,5 @@ export function useServer(): ServerConnection {
     };
   }, []);
 
-  return { state, receivedAt, connected, error, send, onSpeak };
+  return { state, receivedAt, connected, shutdown, error, send, onSpeak };
 }

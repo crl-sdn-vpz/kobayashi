@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { App } from "./app/app.ts";
-import { KOBAYASHI_HOME, OPEN_BROWSER, UI_DIR } from "./config.ts";
+import { APP_MODE, KOBAYASHI_HOME, OPEN_BROWSER, UI_DIR, UI_PORT, UI_TOKEN } from "./config.ts";
 import { ActiveRounds } from "./engine/active-rounds.ts";
 import { systemClock } from "./engine/clock.ts";
 import { Inbox } from "./engine/inbox.ts";
@@ -29,8 +29,16 @@ const ui = new UiServer({
   staticDir: UI_DIR,
   onMessage: (message) => app?.handle(message),
   onConnect: () => (app ? [{ type: "state", state: app.state() }] : []),
+  ...(UI_PORT !== undefined ? { port: UI_PORT } : {}),
+  ...(UI_TOKEN !== undefined ? { token: UI_TOKEN } : {}),
 });
-app = new App({ store, rounds, inbox, broadcast: (message) => ui.broadcast(message) });
+app = new App({
+  store,
+  rounds,
+  inbox,
+  broadcast: (message) => ui.broadcast(message),
+  appMode: APP_MODE,
+});
 
 const deps: ToolDeps = {
   store,
@@ -68,3 +76,17 @@ serveStdio(() => {
 
 // stdout carries the protocol; diagnostics go to stderr and never include session content.
 process.stderr.write(`kobayashi: sessions in ${KOBAYASHI_HOME}\n`);
+
+// When Claude exits, stdin closes. Stop with it, so no server or page outlives the session, and
+// tell any open page why it went quiet.
+let stopping = false;
+async function stop(): Promise<void> {
+  if (stopping) return;
+  stopping = true;
+  await ui.shutdown();
+  process.exit(0);
+}
+process.stdin.once("end", stop);
+process.stdin.once("close", stop);
+process.once("SIGTERM", stop);
+process.once("SIGINT", stop);

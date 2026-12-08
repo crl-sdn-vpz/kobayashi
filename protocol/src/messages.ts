@@ -14,7 +14,12 @@ import {
 
 /** Browser -> server. Validated on arrival; anything else is refused. */
 export const clientMessageSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("briefing_submit"), briefing: briefingSchema }),
+  z.object({
+    type: z.literal("briefing_submit"),
+    briefing: briefingSchema,
+    /** Set when the user started over from a saved session's briefing. */
+    copiedFrom: sessionIdSchema.optional(),
+  }),
   z.object({ type: z.literal("open_session"), sessionId: sessionIdSchema }),
   z.object({ type: z.literal("plan_accept"), sessionId: sessionIdSchema }),
   z.object({
@@ -54,6 +59,8 @@ export interface TranscriptEntry {
 
 export interface SessionSummary extends Session {
   rounds: { planned: number; done: number };
+  /** So the page can start a new session from it. */
+  briefing: Briefing | null;
 }
 
 export interface ActiveRoundState {
@@ -64,6 +71,8 @@ export interface ActiveRoundState {
   pace: Pace;
   /** Time left when this state was sent; the page counts down from its own receipt time. */
   remainingMs: number;
+  /** The candidate ended the round or time ran out: the clock is stopped and the verdict is next. */
+  ending: boolean;
   questions: number;
   vocabulary: string[];
   transcript: TranscriptEntry[];
@@ -90,6 +99,8 @@ export interface AppState {
   modelState: "listening" | "working" | "stopped";
   /** How many times this server handed control back to Claude (each one is a model turn). */
   claudeTurns: number;
+  /** Started by the kobayashi command: ending the session stops Claude and the server. */
+  appMode: boolean;
   sessions: SessionSummary[];
   current: CurrentSession | null;
   /** The view the server asks the page to show; `seq` grows each time it asks. */
@@ -100,4 +111,6 @@ export interface AppState {
 export type ServerMessage =
   | { type: "state"; state: AppState }
   | { type: "speak"; id: number; text: string }
-  | { type: "error"; message: string };
+  | { type: "error"; message: string }
+  /** The server is stopping (Claude exited): nothing more will happen on this page. */
+  | { type: "shutdown" };

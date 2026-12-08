@@ -127,6 +127,24 @@ describe("RoundRun", () => {
     assert.deepEqual(types(), ["round_started", "answer", "ended_by_user"]);
   });
 
+  it("stops the clock when the candidate ends, ignores repeats and keeps saying ended", async () => {
+    const { clock, run, types } = setup(10);
+    await clock.advance(MINUTE);
+    run.endByUser();
+    run.endByUser();
+    run.noStart(5_000);
+    await clock.advance(MINUTE);
+    assert.equal(run.remainingSeconds(), 540);
+    assert.equal(run.isEnding(), true);
+    const signal = new AbortController().signal;
+    assert.deepEqual(await run.listen(signal), { type: "ended_by_user", remainingSeconds: 540 });
+    assert.deepEqual(await run.listen(signal), { type: "ended_by_user", remainingSeconds: 540 });
+    run.submitAnswer(typed("one last thing"));
+    assert.equal((await run.listen(signal)).type, "ended_by_user");
+    await clock.advance(20 * MINUTE);
+    assert.deepEqual(types(), ["round_started", "ended_by_user", "answer"]);
+  });
+
   it("stops the timer when the round ends", async () => {
     const { clock, run, types } = setup(1);
     run.end("PASS", "interviewer");

@@ -62,7 +62,11 @@ describe("App", () => {
   it("creates a session from the briefing form, shows its plan view and tells the model", async () => {
     const { app, sent, next, submit } = setup();
     const id = submit();
-    assert.deepEqual(await next(), { type: "briefing_submitted", sessionId: id });
+    assert.deepEqual(await next(), {
+      type: "briefing_submitted",
+      sessionId: id,
+      researchCopied: false,
+    });
     const state = app.state();
     assert.equal(state.current?.session.id, id);
     assert.equal(state.view.name, "plan");
