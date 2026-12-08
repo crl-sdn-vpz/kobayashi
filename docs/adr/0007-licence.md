@@ -1,6 +1,6 @@
 # ADR 0007: Licence: AGPL-3.0
 
-Date: 2026-12-08 · Status: proposed (user asked for the licence that best fits a likely product)
+Date: 2026-12-08 · Status: accepted (2026-12-08; the user asked for the licence that best fits a likely product)
 
 ## Context
 

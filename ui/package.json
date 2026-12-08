@@ -1,5 +1,6 @@
 {
   "name": "@kobayashi/ui",
+  "license": "AGPL-3.0-only",
   "private": true,
   "type": "module",
   "description": "Kobayashi simulator page (React + Vite), served by the local MCP server.",
