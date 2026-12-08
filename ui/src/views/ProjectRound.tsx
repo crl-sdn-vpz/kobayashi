@@ -21,8 +21,6 @@ const s = strings.coding;
 const p = strings.project;
 /** The project goes to the server this long after the candidate stops typing. */
 const PROJECT_SYNC_MS = 800;
-/** Files the candidate cannot delete: the base project needs them. */
-const KEPT = new Set(["src/main.tsx", "src/App.tsx", "src/main.ts"]);
 const TESTS_PREFIX = "tests/visible/";
 
 type Compose = (answer: AssembledAnswer) => ClientMessage;
@@ -56,6 +54,8 @@ export function ProjectMain({
 }: ProjectProps) {
   const contents = useRef(new Map(project.files.map((f) => [f.path, f.content])));
   const [paths, setPaths] = useState(() => project.files.map((f) => f.path));
+  // The project's starting files stay: the base and the tests need them. Added files can go.
+  const [kept] = useState(() => new Set(project.files.map((f) => f.path)));
   const [open, setOpen] = useState(project.active);
   const [selection, setSelection] = useState<LineRange | null>(null);
   const [autocomplete, setAutocomplete] = useState(coding.autocomplete);
@@ -157,6 +157,7 @@ export function ProjectMain({
         )}
         <FileTree
           paths={paths}
+          kept={kept}
           tests={project.visibleTests.map((t) => `${TESTS_PREFIX}${t.name}`)}
           open={open}
           disabled={ending}
@@ -271,6 +272,7 @@ export function ProjectMain({
 
 function FileTree({
   paths,
+  kept,
   tests,
   open,
   disabled,
@@ -279,6 +281,7 @@ function FileTree({
   onRemove,
 }: {
   paths: string[];
+  kept: Set<string>;
   tests: string[];
   open: string;
   disabled: boolean;
@@ -315,7 +318,7 @@ function FileTree({
             <button type="button" className="file" onClick={() => onOpen(path)}>
               {path}
             </button>
-            {!KEPT.has(path) && !disabled && (
+            {!kept.has(path) && !disabled && (
               <button
                 type="button"
                 className="remove"
