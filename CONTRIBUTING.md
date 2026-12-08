@@ -5,12 +5,13 @@ Thanks for wanting to help. Issues, bug reports and ideas for presets are welcom
 ## The contributor licence agreement
 
 Kobayashi is open source under the GNU Affero General Public License, version 3 (AGPL-3.0-only).
-The author may also offer it under other terms later, for example as a product. That is only
-possible if the author holds the rights to every part of it, so code, preset and documentation
-contributions need a contributor licence agreement (CLA) before they can be merged.
+The maintainer may also offer it under other terms later, for example as a product. That is only
+possible with the rights to every part of it, so code, preset and documentation contributions need
+a contributor licence agreement first: [CLA.md](CLA.md), adapted from the Apache Software
+Foundation's individual CLA. It grants a licence to your contribution; you keep your copyright.
 
-The CLA is not published yet. Until it is, pull requests from outside contributors stay open
-without being merged; opening an issue first is the best way to propose a change.
+[CLA Assistant](https://cla-assistant.io) asks you to accept it, with your GitHub account, when you
+open your first pull request. It takes one click, once.
 
 ## Before you open a pull request
 

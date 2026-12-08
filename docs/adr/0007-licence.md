@@ -30,6 +30,9 @@ Option 2: AGPL-3.0-only.
 - The name and logo are not covered by the licence; a trademark check of "Kobayashi" happens
   before any paid product.
 
+Chosen 2026-12-08: the CLA is the Apache individual CLA (V2.2) adapted to the maintainer, Carlos
+Vara (`CLA.md`), collected by CLA Assistant on a first pull request.
+
 ## Consequences
 
 - Add `LICENSE` (AGPL-3.0 text), a licence line in each `package.json`, a short CONTRIBUTING note

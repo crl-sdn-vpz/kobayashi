@@ -83,11 +83,11 @@ are possible; they are planned, not tried yet.
 ## Contributing
 
 Issues and preset ideas are welcome. Code, preset and docs contributions need a contributor
-licence agreement first: see [CONTRIBUTING.md](CONTRIBUTING.md).
+licence agreement, accepted once through CLA Assistant: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
-Copyright (C) 2026 Carlos VP
+Copyright (C) 2026 Carlos Vara
 
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU
 Affero General Public License as published by the Free Software Foundation, version 3.
