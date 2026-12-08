@@ -438,24 +438,36 @@ function useSections(ids: string[]) {
   return { pastHero, active };
 }
 
-/** Where a jump note starts, above the end of its section. */
+/** Where a jump note starts at the latest, above the end of its section. */
 const NOTE_LIFT = 140;
+/** The longest a jump's arrow gets: a far target gets a note that starts nearer to it. */
+const NOTE_MAX = 300;
 
 /**
  * How far each jump's arrow reaches: from where its note starts to its target's top, measured
  * again whenever the page's size changes (sections grow, fonts load, the window resizes).
  */
-function useReach(jumps: { from: string; id: string }[]): Record<string, number> {
-  const [reach, setReach] = useState<Record<string, number>>({});
+interface Reach {
+  /** From the top of the note's own section. */
+  top: number;
+  height: number;
+}
+
+function useReach(jumps: { from: string; id: string }[]): Record<string, Reach> {
+  const [reach, setReach] = useState<Record<string, Reach>>({});
   const key = jumps.map((j) => `${j.from}>${j.id}`).join(" ");
   // biome-ignore lint/correctness/useExhaustiveDependencies: the jumps are compared through key
   useLayoutEffect(() => {
     const measure = () => {
-      const next: Record<string, number> = {};
+      const next: Record<string, Reach> = {};
       for (const j of jumps) {
         const from = document.getElementById(j.from)?.getBoundingClientRect();
         const to = document.getElementById(j.id)?.getBoundingClientRect();
-        if (from && to) next[j.id] = Math.max(120, Math.round(to.top - (from.bottom - NOTE_LIFT)));
+        if (!from || !to) continue;
+        const height = Math.round(
+          Math.min(NOTE_MAX, Math.max(120, to.top - (from.bottom - NOTE_LIFT))),
+        );
+        next[j.id] = { top: Math.round(to.top - from.top - height), height };
       }
       setReach((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
     };
@@ -474,16 +486,11 @@ function JumpNote({
   onJump,
 }: {
   text: string;
-  reach: number | undefined;
+  reach: Reach | undefined;
   onJump: () => void;
 }) {
   return (
-    <button
-      type="button"
-      className="hand jump-note"
-      style={reach ? { height: reach, top: `calc(100% - ${NOTE_LIFT}px)` } : undefined}
-      onClick={onJump}
-    >
+    <button type="button" className="hand jump-note" style={reach} onClick={onJump}>
       <span className="jump-note-text">{text}</span>
       <span className="jump-arrow">
         <svg

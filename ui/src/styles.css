@@ -2277,6 +2277,10 @@ html {
   scroll-margin-top: 84px;
 }
 /* Jump notes: pencil notes in the left margin, each from the end of a section to the next one. */
+/* The welcome's own column is shorter than the ways beside it; pull the next section up. */
+.home-hero {
+  margin-bottom: -24px;
+}
 .home-hero,
 .home-how,
 .home-resume,
@@ -2303,8 +2307,7 @@ html {
   writing-mode: vertical-rl;
   rotate: 180deg;
   white-space: nowrap;
-  align-self: flex-start;
-  padding-bottom: 18px;
+  align-self: center;
 }
 .jump-arrow {
   width: 30px;
