@@ -1,15 +1,16 @@
 import { type ActiveRoundState, QUIET_WARNING_MS } from "@kobayashi/protocol";
 import type { ReactNode } from "react";
+import { Kobi } from "../components/Kobi.tsx";
 import type { Voice } from "../speech/useVoice.ts";
 import { strings } from "../strings.ts";
-import { MicButton, Presence, Transcript } from "./Round.tsx";
+import { MicButton, type PresenceState, Transcript } from "./Round.tsx";
 
 const s = strings.coding;
 
 interface WorkPanelProps {
   active: ActiveRoundState;
   voice: Voice;
-  presence: string;
+  presence: PresenceState;
   ending: boolean;
   receivedAt: number;
   /** The server's quiet figures for this round (coding or whiteboard). */
@@ -43,10 +44,10 @@ export function WorkPanel({
   return (
     <Transcript active={active} mode={voice.mode}>
       <div className="presence-row">
-        <Presence speaking={voice.speaking} small />
+        <Kobi mood={presence.mood} size={64} />
         <div className="stack" style={{ gap: 0 }}>
           <span style={{ fontWeight: 600 }}>{strings.round.interviewer}</span>
-          <span className="label red">{presence.replace(/^INTERVIEWER · /, "")}</span>
+          <span className="label red">{presence.text.replace(/^INTERVIEWER · /, "")}</span>
         </div>
       </div>
       {lastLine && (

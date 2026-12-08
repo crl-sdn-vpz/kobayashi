@@ -14,7 +14,7 @@ import { CodeEditor } from "../editor/CodeEditor.tsx";
 import type { AssembledAnswer } from "../speech/answer.ts";
 import type { Voice } from "../speech/useVoice.ts";
 import { strings } from "../strings.ts";
-import { EndingCard } from "./Round.tsx";
+import { EndingCard, type PresenceState } from "./Round.tsx";
 import { WorkPanel } from "./WorkPanel.tsx";
 
 const s = strings.coding;
@@ -31,7 +31,7 @@ interface ProjectProps {
   project: ProjectState;
   receivedAt: number;
   voice: Voice;
-  presence: string;
+  presence: PresenceState;
   ending: boolean;
   send: (message: ClientMessage) => void;
   setCompose: (compose: Compose | undefined) => void;

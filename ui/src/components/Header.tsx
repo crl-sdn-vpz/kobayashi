@@ -1,22 +1,6 @@
 import type { AppState, ClientMessage, ViewName } from "@kobayashi/protocol";
 import { strings } from "../strings.ts";
-
-export function Logo() {
-  return (
-    <svg
-      width="28"
-      height="28"
-      viewBox="0 0 28 28"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      aria-hidden="true"
-    >
-      <circle cx="14" cy="14" r="11" />
-      <path d="M14 3v8M14 17v8M3 14h8M17 14h8" />
-    </svg>
-  );
-}
+import { Logo } from "./Kobi.tsx";
 
 interface HeaderProps {
   state: AppState | null;
@@ -38,9 +22,9 @@ export function Header({ state, connected, view, debriefRound, onNavigate, send 
   const modelState = connected ? (state?.modelState ?? "working") : "offline";
   return (
     <header className="topbar">
-      <div className="brand" style={{ color: "var(--primary)" }}>
+      <div className="brand">
         <Logo />
-        <span style={{ color: "var(--ink)" }}>{strings.brand}</span>
+        <span style={{ color: "var(--primary)" }}>{strings.brand}</span>
       </div>
       <nav className="nav" aria-label="Simulator">
         {(Object.keys(strings.nav) as ViewName[]).map((name) => (
