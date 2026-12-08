@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "kobayashi": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/src/server.ts"],
+      "env": { "KOBAYASHI_DATA": "${CLAUDE_PLUGIN_DATA}" }
+    }
+  }
+}

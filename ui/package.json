@@ -1,0 +1,6 @@
+{
+  "name": "@kobayashi/ui",
+  "private": true,
+  "type": "module",
+  "description": "Kobayashi simulator UI (React + Vite). Built in M2."
+}

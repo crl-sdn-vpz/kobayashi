@@ -1,0 +1,6 @@
+{
+  "name": "@kobayashi/spike-browser-speech",
+  "private": true,
+  "type": "module",
+  "description": "M0 spike 2: push-to-talk transcription and spoken output in Chrome."
+}

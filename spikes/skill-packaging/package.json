@@ -1,0 +1,13 @@
+{
+  "name": "@kobayashi/spike-skill-packaging",
+  "private": true,
+  "type": "module",
+  "description": "M0 spike 3: a skill and a stdio MCP server installed together as one Claude Code plugin.",
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
+    "zod": "4.6.7"
+  }
+}
