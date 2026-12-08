@@ -21,8 +21,6 @@ const EXTENSIONS: Record<string, string> = {
  */
 export const LOCALE = "en-US";
 
-const ROUND_WORDS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
-
 export const strings = {
   brand: "KOBAYASHI",
   header: {
@@ -64,24 +62,41 @@ export const strings = {
   },
   home: {
     issue: "a practice zine for engineers who want the job",
-    waiting: (round: number) => `round ${ROUND_WORDS[round] ?? round} is waiting.`,
-    planWaiting: "your plan is waiting.",
-    continueLead: (name: string, done: number, planned: number) =>
-      `${name}. ${done} of ${planned} rounds done. Pick up where you left off: Kobi remembers.`,
+    title: "practise the interview before the interview.",
+    lead: "Kobi, your interviewer, runs a real loop with you: timed rounds, out loud, with code and a whiteboard. Every round ends in PASS or NOT YET, with the evidence.",
+    start: "pick a way in →",
+    note: "new here? the warm-up takes 15 minutes →",
+    how: "how it works",
+    steps: [
+      [
+        "① brief Kobi",
+        "Paste a job post, pick a preset, or just warm up. Kobi plans the rounds that company is likely to run.",
+      ],
+      [
+        "② do the rounds",
+        "Timed and out loud. Hold Space to answer; code in the editor, draw on the board, talk through it.",
+      ],
+      [
+        "③ get the stamp",
+        "Each round ends in PASS or NOT YET, with your own words as evidence and what to practise next.",
+      ],
+    ],
+    needs: [
+      "best in Chrome, with a microphone",
+      "runs in Claude Code, on your claude.ai login",
+      "sessions are saved in ~/.kobayashi on this machine",
+    ],
+    resume: "where you left off",
+    resumeHint: "(open loops, newest first)",
     continue: "continue →",
-    note: "← you've got this. probably.",
-    firstTitle: "practise the interview before the interview.",
-    firstLead:
-      "Kobi, your interviewer, runs a real loop with you: timed rounds, out loud, with code and a whiteboard. Every round ends in PASS or NOT YET, with the evidence.",
+    lastStamp: "last round:",
     poison: "— PICK YOUR POISON —",
     warmup: ["① quick warm-up", "one round, 15 minutes, no prep."],
     presets: ["② a preset loop", "written by people & AI. steal one."],
     jobPost: ["③ paste a job post", "Kobi guesses the loop that company runs."],
     firstHint: "↑ psst. first time? start with ①",
     stubs: "the stubs",
-    stubsHint: "(newest first · press / to search)",
-    open: "open",
-    done: "done",
+    stubsHint: "(finished loops · press / to search)",
     search: "Search company, role or level",
     archive: (n: number) => `archive (${n})`,
     backToStubs: "← back to the stubs",
@@ -98,7 +113,7 @@ export const strings = {
     restore: "restore",
     more: (n: number) => `show ${n} more`,
     noMatch: "nothing matches. try a company or a role.",
-    empty: "no stubs yet. your first interview prints one here.",
+    empty: "no stubs yet. a finished loop prints one here.",
     footer: "printed locally · runs on Claude today · other models next",
   },
   briefing: {
@@ -455,6 +470,15 @@ export const strings = {
     round: (n: number) =>
       `Starting round ${n}. Claude is preparing the interviewer; the round opens here in a moment.`,
     button: "Starting…",
+    title: (n: number) => `round ${n} is loading.`,
+    lead: "Kobi is reading the playbook and getting into character. The round opens here by itself; the clock starts when the interviewer first speaks.",
+    work: {
+      coding: "The problem and the editor open together.",
+      whiteboard: "The problem appears above the board.",
+    } as Partial<Record<RoundType, string>>,
+    waited: (seconds: number) => `waiting ${seconds} s`,
+    slow: "Taking longer than usual. Claude may be busy: check the terminal where Kobayashi runs.",
+    hide: "← back to the plan (the round still opens)",
   },
   debrief: {
     header: (n: number, title: string) =>

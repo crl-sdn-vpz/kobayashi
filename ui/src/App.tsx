@@ -10,6 +10,7 @@ import { DebriefView } from "./views/Debrief.tsx";
 import { HomeView } from "./views/Home.tsx";
 import { LobbyView } from "./views/Lobby.tsx";
 import { PresetsView } from "./views/Presets.tsx";
+import { StartingView } from "./views/Starting.tsx";
 import { PlanView } from "./views/Plan.tsx";
 import { RoundView } from "./views/Round.tsx";
 
@@ -24,6 +25,12 @@ export function App() {
   >(null);
   // The round about to start: the lobby checks the microphone, then sends the request.
   const [lobby, setLobby] = useState<{ round: number; message: ClientMessage } | null>(null);
+  // Set when the user leaves a loading round's page for the plan; cleared once it opens or fails.
+  const [hideStarting, setHideStarting] = useState(false);
+  const startingRound = state?.current?.startingRound ?? null;
+  useEffect(() => {
+    if (startingRound === null) setHideStarting(false);
+  }, [startingRound]);
 
   // Follow the server whenever it asks for a view (a new seq); otherwise the tabs are the user's.
   const seq = state?.view.seq ?? 0;
@@ -86,6 +93,17 @@ export function App() {
         onCancel={() => setLobby(null)}
       />
     );
+  } else if (current && startingRound !== null && !current.active && !hideStarting) {
+    body = (
+      <StartingView
+        round={startingRound}
+        planned={current.plan?.rounds[startingRound - 1] ?? null}
+        onHide={() => {
+          setHideStarting(true);
+          setView("plan");
+        }}
+      />
+    );
   } else if (view === "round" && current?.active) {
     body = (
       <RoundView
@@ -145,10 +163,11 @@ export function App() {
     );
   }
   const home = view === "briefing" && !brief && !lobby;
+  const loading = startingRound !== null && !current?.active && !hideStarting;
 
   return (
     <div className="app">
-      {!(view === "round" && current?.active) && !home && !lobby && (
+      {!(view === "round" && current?.active) && !home && !lobby && !loading && (
         <Header
           state={state}
           connected={connected}
@@ -186,7 +205,7 @@ export function App() {
           {error}
         </p>
       )}
-      <div className="view" key={home ? "home" : view}>
+      <div className="view" key={home ? "home" : loading ? "starting" : view}>
         {body}
       </div>
     </div>

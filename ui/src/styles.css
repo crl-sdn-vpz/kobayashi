@@ -2110,3 +2110,156 @@ span.btn.working-line {
 .presets .brief-kobi {
   top: 120px;
 }
+
+/* Home: how it works, and open loops */
+.home-how {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.how-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+.how-steps li {
+  flex: 1 1 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 20px;
+  border-top: 4px solid var(--coral);
+  background: var(--panel);
+}
+.how-steps b {
+  font-family: var(--headline);
+  font-weight: 400;
+  font-size: 24px;
+  color: var(--primary);
+}
+.how-needs {
+  margin: 0;
+  font-size: 14px;
+}
+.home-resume {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.resume-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.resume-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 24px;
+  padding: 16px 6px;
+  border-bottom: 3px dotted var(--primary);
+}
+.resume-what {
+  flex: 2 1 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.resume-what b {
+  font-family: var(--headline);
+  font-weight: 400;
+  font-size: 26px;
+  color: var(--primary);
+}
+.resume-progress {
+  flex: 1 1 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+}
+.resume-progress b[data-verdict="PASS"] {
+  color: var(--primary);
+}
+.resume-progress b[data-verdict="REJECTED"] {
+  color: var(--red);
+}
+.resume-dots {
+  display: flex;
+  gap: 6px;
+}
+.resume-dots span {
+  width: 22px;
+  height: 10px;
+  border: 2px solid var(--primary);
+}
+.resume-dots span[data-done="true"] {
+  background: var(--coral);
+}
+.resume-row .stub-more {
+  position: static;
+}
+.resume-row .menu {
+  top: 64px;
+  right: 0;
+}
+
+/* A round that is loading: its empty page, under a card */
+.muted-timer {
+  opacity: 0.4;
+}
+.starting-view {
+  position: relative;
+  flex: 1;
+  min-height: calc(100vh - 90px);
+  display: grid;
+  place-items: center;
+  padding: 40px;
+}
+.starting-ghost {
+  position: absolute;
+  inset: 24px 40px;
+  display: flex;
+  gap: 24px;
+}
+.starting-ghost span {
+  flex: 3;
+  border: 3px dashed var(--rule);
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent 0 14px,
+    rgb(185 195 230 / 0.18) 14px 28px
+  );
+}
+.starting-ghost span + span {
+  flex: 1;
+}
+.starting-card {
+  position: relative;
+  max-width: 560px;
+  padding: 32px 36px;
+  rotate: -1deg;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+  box-shadow: 8px 8px 0 var(--tint);
+}
+.starting-card h1 {
+  margin: 0;
+  font-size: 40px;
+}
+.starting-card p {
+  margin: 0;
+}
+.starting-wait {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}

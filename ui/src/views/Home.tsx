@@ -21,7 +21,7 @@ interface HomeProps {
   onPresets: () => void;
 }
 
-/** The first page: where you left off, three ways in, and every session as a ticket stub. */
+/** The first page: a welcome and three ways in, how it works, open loops, then finished stubs. */
 export function HomeView({ state, connected, send, onBrief, onWarmup, onPresets }: HomeProps) {
   const stubs = useMemo(() => toStubs(state?.sessions ?? []), [state?.sessions]);
   const [query, setQuery] = useState("");
@@ -43,34 +43,36 @@ export function HomeView({ state, connected, send, onBrief, onWarmup, onPresets 
   }, []);
 
   const archived = stubs.filter((st) => st.archived);
-  const shown = stubs.filter((st) => st.archived === showArchive && matches(st, query));
-  const open = shown.filter((st) => st.open);
-  const done = shown.filter((st) => !st.open);
-  const next = stubs.find((st) => st.open && !st.archived)?.latest ?? null;
+  // Open loops have their own list above; the stubs are the finished ones (all, in the archive).
+  const resumable = stubs.filter((st) => st.open && !st.archived);
+  const shown = stubs.filter(
+    (st) => st.archived === showArchive && (showArchive || !st.open) && matches(st, query),
+  );
+  const finished = stubs.filter((st) => !st.open && !st.archived);
   const now = new Date();
 
   const archive = (stub: Stub, value: boolean) => {
     for (const m of stub.members)
       send({ type: "archive_session", sessionId: m.id, archived: value });
   };
-  const stubList = (list: Stub[]) => (
-    <ol className="stubs">
-      {list.map((stub, i) => (
-        <StubCard
-          key={stub.latest.id}
-          stub={stub}
-          index={i}
-          now={now}
-          onOpen={() => send({ type: "open_session", sessionId: stub.latest.id })}
-          onPractise={(questions) =>
-            send({ type: "practise_again", sessionId: stub.latest.id, questions })
-          }
-          onStartOver={() => onBrief(stub.latest)}
-          onArchive={(value) => archive(stub, value)}
-        />
-      ))}
-    </ol>
-  );
+  const actions = (stub: Stub) => ({
+    onPractise: (questions: "same" | "new") =>
+      send({ type: "practise_again", sessionId: stub.latest.id, questions }),
+    onStartOver: () => onBrief(stub.latest),
+    onArchive: (value: boolean) => archive(stub, value),
+  });
+  const ways = (
+    [
+      [s.warmup, onWarmup],
+      ...(state?.presets.length ? [[s.presets, onPresets] as const] : []),
+      [s.jobPost, () => onBrief(null)],
+    ] as const
+  ).map(([[title, help], open]) => (
+    <button key={title} type="button" className="way" onClick={open}>
+      <span>{title}</span>
+      <span>{help}</span>
+    </button>
+  ));
 
   return (
     <div className="home">
@@ -83,51 +85,14 @@ export function HomeView({ state, connected, send, onBrief, onWarmup, onPresets 
 
       <section className="home-hero">
         <div className="home-lead">
-          {next ? (
-            <>
-              <Overprint>
-                {next.rounds.planned > 0 ? s.waiting(next.rounds.done + 1) : s.planWaiting}
-              </Overprint>
-              <p className="lead deal">
-                {s.continueLead(
-                  next.company ? `${next.company} · ${next.role}` : next.role,
-                  next.rounds.done,
-                  next.rounds.planned,
-                )}
-              </p>
-              <div className="row" style={{ gap: 28 }}>
-                <button
-                  type="button"
-                  className="btn primary deal"
-                  onClick={() => send({ type: "open_session", sessionId: next.id })}
-                >
-                  {s.continue}
-                </button>
-                <span className="hand">{s.note}</span>
-              </div>
-            </>
-          ) : (
-            <>
-              <Overprint>{s.firstTitle}</Overprint>
-              <p className="lead deal">{s.firstLead}</p>
-            </>
-          )}
+          <Overprint>{s.title}</Overprint>
+          <p className="lead deal">{s.lead}</p>
+          <span className="hand">{s.note}</span>
         </div>
         <div className="ways-wrap">
           <nav className="ways deal" aria-label="New interview">
             <span className="ways-title">{s.poison}</span>
-            {(
-              [
-                [s.warmup, onWarmup],
-                ...(state?.presets.length ? [[s.presets, onPresets] as const] : []),
-                [s.jobPost, () => onBrief(null)],
-              ] as const
-            ).map(([[title, help], open]) => (
-              <button key={title} type="button" className="way" onClick={open}>
-                <span>{title}</span>
-                <span>{help}</span>
-              </button>
-            ))}
+            {ways}
           </nav>
           <div className="ways-kobi pop">
             <Kobi mood="idle" size={110} />
@@ -135,6 +100,43 @@ export function HomeView({ state, connected, send, onBrief, onWarmup, onPresets 
           </div>
         </div>
       </section>
+
+      <section className="home-how" aria-labelledby="how-title">
+        <h2 id="how-title" className="ink-title">
+          {s.how}
+        </h2>
+        <ol className="how-steps">
+          {s.steps.map(([title, text], i) => (
+            <li key={title} className="deal" style={{ animationDelay: `${0.1 + i * 0.08}s` }}>
+              <b>{title}</b>
+              <span>{text}</span>
+            </li>
+          ))}
+        </ol>
+        <p className="how-needs muted">{s.needs.join(" · ")}</p>
+      </section>
+
+      {resumable.length > 0 && (
+        <section className="home-resume" aria-labelledby="resume-title">
+          <div className="stubs-head">
+            <h2 id="resume-title" className="ink-title">
+              {s.resume}
+            </h2>
+            <span className="hand">{s.resumeHint}</span>
+          </div>
+          <ol className="resume-list">
+            {resumable.map((stub) => (
+              <ResumeRow
+                key={stub.latest.id}
+                stub={stub}
+                now={now}
+                onOpen={() => send({ type: "open_session", sessionId: stub.latest.id })}
+                {...actions(stub)}
+              />
+            ))}
+          </ol>
+        </section>
+      )}
 
       <section className="home-stubs" aria-labelledby="stubs-title">
         <div className="stubs-head">
@@ -161,34 +163,86 @@ export function HomeView({ state, connected, send, onBrief, onWarmup, onPresets 
             </button>
           )}
         </div>
-        {stubs.length === 0 ? (
+        {!showArchive && finished.length === 0 ? (
           <p className="muted">{s.empty}</p>
         ) : shown.length === 0 ? (
           <p className="muted">{s.noMatch}</p>
         ) : (
           <>
-            {open.length > 0 && (
-              <>
-                <span className="label">{s.open}</span>
-                {stubList(open)}
-              </>
-            )}
-            {done.length > 0 && (
-              <>
-                <span className="label">{s.done}</span>
-                {stubList(allDone ? done : done.slice(0, DONE_SHOWN))}
-                {!allDone && done.length > DONE_SHOWN && (
-                  <button type="button" className="link-button" onClick={() => setAllDone(true)}>
-                    {s.more(done.length - DONE_SHOWN)}
-                  </button>
-                )}
-              </>
+            <ol className="stubs">
+              {(allDone ? shown : shown.slice(0, DONE_SHOWN)).map((stub, i) => (
+                <StubCard
+                  key={stub.latest.id}
+                  stub={stub}
+                  index={i}
+                  now={now}
+                  onOpen={() => send({ type: "open_session", sessionId: stub.latest.id })}
+                  {...actions(stub)}
+                />
+              ))}
+            </ol>
+            {!allDone && shown.length > DONE_SHOWN && (
+              <button type="button" className="link-button" onClick={() => setAllDone(true)}>
+                {s.more(shown.length - DONE_SHOWN)}
+              </button>
             )}
           </>
         )}
       </section>
       <footer className="home-foot muted">{s.footer}</footer>
     </div>
+  );
+}
+
+interface StubActions {
+  onPractise: (questions: "same" | "new") => void;
+  onStartOver: () => void;
+  onArchive: (archived: boolean) => void;
+}
+
+/** An open loop: where it stands, and one click back into it. */
+function ResumeRow({
+  stub,
+  now,
+  onOpen,
+  ...actions
+}: StubActions & { stub: Stub; now: Date; onOpen: () => void }) {
+  const { latest, members } = stub;
+  const { done, planned } = latest.rounds;
+  return (
+    <li className="resume-row deal">
+      <span className="resume-what">
+        <b>
+          {stubTitle(latest)}
+          {members.length > 1 && <span className="stub-tries"> ×{members.length}</span>}
+        </b>
+        <span>
+          {latest.company ? `${latest.role} · ` : ""}
+          {latest.seniority} · {dayLabel(latest.created, now)}
+        </span>
+      </span>
+      <span className="resume-progress">
+        {planned > 0 && (
+          <span className="resume-dots" aria-hidden="true">
+            {Array.from({ length: planned }, (_, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: one dot per round, by position
+              <span key={i} data-done={i < done} />
+            ))}
+          </span>
+        )}
+        <span>{s.rounds(done, planned)}</span>
+        {latest.lastVerdict && (
+          <span className="muted">
+            {s.lastStamp}{" "}
+            <b data-verdict={latest.lastVerdict}>{strings.verdict[latest.lastVerdict]}</b>
+          </span>
+        )}
+      </span>
+      <button type="button" className="btn primary small" onClick={onOpen}>
+        {s.continue}
+      </button>
+      <StubMenu stub={stub} {...actions} />
+    </li>
   );
 }
 
@@ -200,16 +254,7 @@ function StubCard({
   onPractise,
   onStartOver,
   onArchive,
-}: {
-  stub: Stub;
-  index: number;
-  now: Date;
-  onOpen: () => void;
-  onPractise: (questions: "same" | "new") => void;
-  onStartOver: () => void;
-  onArchive: (archived: boolean) => void;
-}) {
-  const [menu, setMenu] = useState(false);
+}: StubActions & { stub: Stub; index: number; now: Date; onOpen: () => void }) {
   const { latest, members } = stub;
   const name = stubTitle(latest);
   const verdict = latest.lastVerdict;
@@ -237,10 +282,26 @@ function StubCard({
           {strings.verdict[verdict]}
         </span>
       )}
+      <StubMenu
+        stub={stub}
+        onPractise={onPractise}
+        onStartOver={onStartOver}
+        onArchive={onArchive}
+      />
+    </li>
+  );
+}
+
+/** The ⋯ menu a stub or an open loop carries: practise again, start over, archive. */
+function StubMenu({ stub, onPractise, onStartOver, onArchive }: StubActions & { stub: Stub }) {
+  const [menu, setMenu] = useState(false);
+  const { latest } = stub;
+  return (
+    <>
       <button
         type="button"
         className="stub-more"
-        aria-label={s.menu(name)}
+        aria-label={s.menu(stubTitle(latest))}
         aria-expanded={menu}
         onClick={() => setMenu(!menu)}
       >
@@ -275,6 +336,6 @@ function StubCard({
           </button>
         </div>
       )}
-    </li>
+    </>
   );
 }
