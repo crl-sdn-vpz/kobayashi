@@ -70,8 +70,10 @@ export function Header({ state, connected, view, debriefRound, onNavigate, send 
             type="button"
             className="btn small"
             onClick={() => {
-              if (window.confirm(strings.connection.endSessionConfirm))
-                send({ type: "end_session" });
+              const confirmText = state?.appMode
+                ? strings.connection.endAppConfirm
+                : strings.connection.endSessionConfirm;
+              if (window.confirm(confirmText)) send({ type: "end_session" });
             }}
           >
             {strings.connection.endSession}

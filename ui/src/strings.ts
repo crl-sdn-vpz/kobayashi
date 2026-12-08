@@ -12,12 +12,17 @@ export const strings = {
     working: "Claude working · using tokens",
     stopped: "Session ended · Claude stopped · no tokens used",
     offline: "Not connected · reconnecting…",
+    shutdownTitle: "Kobayashi has stopped.",
+    shutdownLead:
+      "Claude has exited, so nothing is running and no tokens are being used. Your sessions are saved. You can close this tab; run kobayashi again to continue.",
     turns: (n: number) => `${n} Claude ${n === 1 ? "turn" : "turns"}`,
     turnsHelp:
       "Each turn is one time Claude was woken to act: by your briefing, a plan request, an answer or the clock. Claude uses no tokens while it waits for you. For exact token use and cost, run /usage in Claude Code.",
     endSession: "End session",
     endSessionConfirm:
       'End the Kobayashi session? Claude stops and uses no more tokens. Your sessions stay saved; to continue later, say "continue Kobayashi" in Claude Code.',
+    endAppConfirm:
+      "End the session? Kobayashi and Claude stop, and no more tokens are used. Your sessions stay saved; run kobayashi again to continue.",
     ended:
       'Session ended. Claude has stopped and uses no tokens. To continue, say "continue Kobayashi" in Claude Code.',
   },
@@ -49,6 +54,11 @@ export const strings = {
     saved: "Saved as a reusable session.",
     sessions: "SAVED SESSIONS",
     noSessions: "No sessions yet.",
+    continueSession: "Continue",
+    startOver: "Start over from this briefing",
+    copyNote: (name: string) =>
+      `Starting over from "${name}". Change anything you like, then generate a new plan. The original session stays as it is, and its company research is reused.`,
+    copyCancel: "Clear",
     rulesTitle: "RULES OF THE SIMULATOR",
     rules: [
       "Rounds are timed and end when the clock does.",
@@ -102,6 +112,10 @@ export const strings = {
       `ROUND ${String(n).padStart(2, "0")} · ${title.toUpperCase()} · VOICE`,
     question: (n: number) => `QUESTION ${n}`,
     end: "End round",
+    endingButton: "Ending…",
+    endingCard:
+      "Round over. The clock is stopped and the interviewer is writing your verdict and feedback. The debrief opens here when it's ready.",
+    writingVerdict: "INTERVIEWER · WRITING YOUR VERDICT",
     endConfirm:
       "End this round now? The interviewer will decide the verdict from what you said so far.",
     speaking: "INTERVIEWER · SPEAKING",

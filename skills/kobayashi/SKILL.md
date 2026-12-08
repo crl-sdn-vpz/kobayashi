@@ -42,12 +42,22 @@ call `listen` again. React to what it returns:
 
 | `listen` returns | Do |
 | --- | --- |
-| `briefing_submitted` | `session_load` it. If a company is named, research it (`research.md`) and `research_save`. Then plan (below) and `plan_save` as `proposed`. |
+| `briefing_submitted` | `session_load` it. If a company is named and `researchCopied` is false, research it (`research.md`) and `research_save`; when true, the session started over from an earlier one and its research is already loaded, so do not search again. Then plan (below) and `plan_save` as `proposed`. |
 | `plan_change_requested` | Revise the plan as asked (keep what they did not mention) and `plan_save` as `proposed` again. |
 | `plan_accepted` | Nothing to do: the user starts rounds from the page. |
 | `session_opened` | `session_load` it. No plan yet: plan it. A round started without a verdict was interrupted: offer, in the chat, to decide it from the log with `round_end`, or let them restart it from the page. |
 | `round_start_requested` | Read `interviewer.md` and `rounds/<type>.md`, call `round_start`, then `say` the opening line. |
 | `session_ended` | The user ended the session in the page. One chat line: "Kobayashi session ended. Say "continue Kobayashi" to pick it up again." Then stop: no more tool calls, and do not call `listen`. |
+
+## App mode
+
+When the prompt says "app mode", the `kobayashi` command started you headless: the user sees only
+the simulator page and cannot read or answer the chat.
+- Never ask anything in the chat. An interrupted round on `session_opened`: say nothing; the user
+  restarts it from the page.
+- Never end your turn except after `session_ended`: ending it stops Kobayashi. After every step,
+  call `listen` again.
+- Keep the one-line status messages: the command prints them in the terminal.
 
 ## Planning
 
@@ -77,6 +87,8 @@ After `round_start` and the opening `say`, loop:
   on it during the round.
 - `time_up`: `say` one short closing line, then `round_end` with `endedBy: "time_up"`.
 - `ended_by_user`: `say` a brief acknowledgement, then `round_end` with `endedBy: "candidate"`.
+- After `time_up` or `ended_by_user`, never call `listen` again for that round: the clock has
+  stopped and the page shows "writing your verdict" until `round_end` succeeds. Go straight to it.
 
 `round_end` decides the verdict as `rubrics.md` describes, with `summary`, each signal's
 `strongAnswer` and `practiceAdvice` as `feedback.md` describes; the page shows the debrief. If the server refuses the verdict, fix exactly

@@ -28,6 +28,8 @@ export interface AppOptions {
   inbox: Inbox;
   /** Sends a message to every connected page. */
   broadcast: (message: ServerMessage) => void;
+  /** Started by the kobayashi command (see AppState.appMode). */
+  appMode?: boolean;
 }
 
 /**
@@ -90,9 +92,13 @@ export class App {
     const { store, rounds, inbox } = this.#opts;
     switch (message.type) {
       case "briefing_submit": {
-        const session = store.create(message.briefing);
+        const session = store.create(message.briefing, message.copiedFrom ?? null);
         this.show("plan", session.id);
-        inbox.push({ type: "briefing_submitted", sessionId: session.id });
+        inbox.push({
+          type: "briefing_submitted",
+          sessionId: session.id,
+          researchCopied: store.readText(session.id, "research.md") !== null,
+        });
         return;
       }
       case "open_session": {
@@ -167,11 +173,13 @@ export class App {
     return {
       modelState: this.#listening > 0 ? "listening" : this.#stopped ? "stopped" : "working",
       claudeTurns: this.#claudeTurns,
+      appMode: this.#opts.appMode ?? false,
       sessions: store.list().map((s) => {
         const states = store.roundStates(s.id);
         return {
           ...s,
           rounds: { planned: states.length, done: states.filter((r) => r === "done").length },
+          briefing: store.briefing(s.id),
         };
       }),
       current: this.#focus.sessionId ? this.#current(this.#focus.sessionId) : null,
@@ -215,6 +223,7 @@ export class App {
       minutes: planned.minutes,
       pace: store.briefing(sessionId)?.pace ?? "relaxed",
       remainingMs: active.run.remainingMs(),
+      ending: active.run.isEnding(),
       questions: transcript.filter((t) => t.kind === "question").length,
       vocabulary: planned.vocabulary ?? [],
       transcript,

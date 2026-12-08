@@ -28,7 +28,7 @@ async function prepareAudio(): Promise<boolean> {
 }
 
 export function App() {
-  const { state, receivedAt, connected, error, send, onSpeak } = useServer();
+  const { state, receivedAt, connected, shutdown, error, send, onSpeak } = useServer();
   const speaker = useMemo(() => new Speaker(), []);
   const [view, setView] = useState<ViewName>("briefing");
   const [debriefRound, setDebriefRound] = useState<number | null>(null);
@@ -48,6 +48,21 @@ export function App() {
     setDebriefRound(round);
     setView("debrief");
   }, []);
+
+  if (shutdown) {
+    speaker.cancel();
+    return (
+      <div className="app">
+        <main className="page">
+          <section>
+            <span className="label primary">{strings.brand}</span>
+            <h1>{strings.connection.shutdownTitle}</h1>
+            <p className="lead">{strings.connection.shutdownLead}</p>
+          </section>
+        </main>
+      </div>
+    );
+  }
 
   const current = state?.current ?? null;
   let body = null;
@@ -71,7 +86,7 @@ export function App() {
         prepareAudio={prepareAudio}
       />
     );
-  } else if (view === "plan" && current) {
+  } else if ((view === "plan" || view === "round") && current) {
     body = (
       <PlanView
         current={current}

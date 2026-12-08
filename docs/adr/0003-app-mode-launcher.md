@@ -1,0 +1,38 @@
+# ADR 0003: A launcher runs Kobayashi as an app
+
+Date: 2026-12-08 · Status: accepted (user feedback after the second M2 run)
+
+## Context
+
+Starting Kobayashi meant opening Claude Code and typing "start a Kobayashi session"; ending it in
+the page left Claude Code open. The user wanted one command that starts everything, and ending the
+session to stop everything, unless they chose to work in an interactive Claude Code session.
+
+## Options
+
+1. **Launcher over headless Claude Code.** `bin/kobayashi.mjs` runs `claude -p` with the plugin,
+   a fixed prompt and an allow-list of tools, and prints Claude's status lines.
+2. **A standalone app that calls a model API.** Breaks a closed decision (KICKOFF: no API key, no
+   model calls inside Kobayashi).
+
+## Decision
+
+Option 1.
+
+- The launcher picks the page's port and token (`KOBAYASHI_UI_PORT`, `KOBAYASHI_UI_TOKEN`) so it
+  can print the URL, and sets `KOBAYASHI_APP=1`. Claude Code passes the environment to the plugin's
+  MCP server.
+- Allowed tools: the plugin's MCP tools, Skill, Read, WebSearch, WebFetch, ToolSearch. Anything
+  else is denied in headless mode.
+- The skill's "app mode" section: never ask in the chat, never end the turn before
+  `session_ended`. In `-p` mode Claude Code does not move long calls to the background, so
+  `listen` simply blocks (spike 01, run e2) and an idle session still costs nothing.
+- When the session ends, Claude's run finishes, Claude Code exits, the MCP server's stdin closes,
+  and the server tells the page (`shutdown`) and exits. Ctrl+C in the terminal does the same.
+- `just play` stays for interactive use; there, ending the session leaves Claude Code running.
+
+## Consequences
+
+- Headless runs print only Claude's text; the terminal cannot answer questions, so the skill must
+  never ask any in app mode.
+- The launcher needs `just build` first and `claude` on the PATH; it says so if either is missing.

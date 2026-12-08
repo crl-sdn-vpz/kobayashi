@@ -5,9 +5,13 @@ import {
   type ClientMessage,
   PACES,
   type Pace,
+  type SessionSummary,
 } from "@kobayashi/protocol";
 import { type FormEvent, useState } from "react";
 import { strings } from "../strings.ts";
+
+const sessionName = (session: SessionSummary) =>
+  `${session.company ? `${session.company} · ` : ""}${session.role}`;
 
 const s = strings.briefing;
 
@@ -31,6 +35,24 @@ export function BriefingView({ state, send }: BriefingProps) {
   const [links, setLinks] = useState<string[]>([]);
   const [pace, setPace] = useState<Pace>("relaxed");
   const [errors, setErrors] = useState<string[]>([]);
+  // Starting over from a saved session: its id, plus the briefing fields the form does not show.
+  const [copy, setCopy] = useState<{ from: SessionSummary; extra: Partial<Briefing> } | null>(null);
+
+  const startOver = (session: SessionSummary) => {
+    const b = session.briefing;
+    if (!b) return;
+    setRole(b.role);
+    const level = s.seniorities.find((l) => l.toLowerCase() === b.seniority.toLowerCase());
+    setSeniority(level ?? "Senior");
+    setJd(b.jobDescription ?? (b.topics ?? []).join("\n"));
+    setCompany(b.company ?? "");
+    setKnown((b.knownQuestions ?? []).join("\n"));
+    setLinks((b.links ?? []).map((l) => l.url));
+    setPace(b.pace ?? "relaxed");
+    setErrors([]);
+    setCopy({ from: session, extra: b.notes ? { notes: b.notes } : {} });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -38,6 +60,7 @@ export function BriefingView({ state, send }: BriefingProps) {
       role: role.trim(),
       seniority: seniority.toLowerCase(),
       pace,
+      ...copy?.extra,
       ...(jd.trim() ? { jobDescription: jd.trim() } : {}),
       ...(company.trim() ? { company: company.trim() } : {}),
       ...(lines(known).length ? { knownQuestions: lines(known) } : {}),
@@ -55,7 +78,11 @@ export function BriefingView({ state, send }: BriefingProps) {
       return;
     }
     setErrors([]);
-    send({ type: "briefing_submit", briefing: parsed.data });
+    send({
+      type: "briefing_submit",
+      briefing: parsed.data,
+      ...(copy ? { copiedFrom: copy.from.id } : {}),
+    });
   };
 
   return (
@@ -66,6 +93,14 @@ export function BriefingView({ state, send }: BriefingProps) {
           <h1>{s.title}</h1>
           <p className="lead">{s.lead}</p>
         </div>
+        {copy && (
+          <div className="copy-note" role="status">
+            <span>{s.copyNote(sessionName(copy.from))}</span>
+            <button type="button" className="btn small" onClick={() => setCopy(null)}>
+              {s.copyCancel}
+            </button>
+          </div>
+        )}
         <form className="stack" style={{ gap: 28 }} onSubmit={submit} noValidate>
           <div className="split">
             <div className="field">
@@ -194,21 +229,27 @@ export function BriefingView({ state, send }: BriefingProps) {
           <span className="label">{s.sessions}</span>
           {state?.sessions.length ? (
             state.sessions.map((session) => (
-              <button
-                key={session.id}
-                type="button"
-                className="session-link"
-                onClick={() => send({ type: "open_session", sessionId: session.id })}
-              >
-                <span>
-                  {session.company ? `${session.company} · ` : ""}
-                  {session.role}
-                </span>
-                <span>
+              <div key={session.id} className="session-card">
+                <span className="session-name">{sessionName(session)}</span>
+                <span className="muted">
                   {session.rounds.planned} rounds · {session.rounds.done} done ·{" "}
                   {session.status.replace("_", " ")}
                 </span>
-              </button>
+                <div className="row">
+                  <button
+                    type="button"
+                    className="btn small"
+                    onClick={() => send({ type: "open_session", sessionId: session.id })}
+                  >
+                    {s.continueSession}
+                  </button>
+                  {session.briefing && (
+                    <button type="button" className="btn small" onClick={() => startOver(session)}>
+                      {s.startOver}
+                    </button>
+                  )}
+                </div>
+              </div>
             ))
           ) : (
             <p>{s.noSessions}</p>

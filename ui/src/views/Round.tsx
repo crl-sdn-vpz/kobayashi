@@ -48,6 +48,11 @@ export function RoundView({ active, modelState, receivedAt, speaker, send }: Rou
   useEffect(() => {
     recognitionMode().then(setMode);
   }, []);
+  // Set the moment the candidate confirms End round, before the server's state arrives.
+  const [endSentAt, setEndSentAt] = useState<number | null>(null);
+  const ending = active.ending || endSentAt !== null;
+  const endingRef = useRef(ending);
+  endingRef.current = ending;
   const answerWindow = useRef(new AnswerWindow(ANSWER_WINDOW_MS));
   const startDelay = useRef<number | null>(null);
   const transcriptRef = useRef(active.transcript);
@@ -112,7 +117,7 @@ export function RoundView({ active, modelState, receivedAt, speaker, send }: Rou
   }, []);
 
   const startTalking = useCallback(() => {
-    if (!ptt || ptt.active) return;
+    if (endingRef.current || !ptt || ptt.active) return;
     speaker.cancel();
     const delay = answerWindow.current.start(performance.now());
     if (segments.current.length === 0 && delay !== null) startDelay.current = delay;
@@ -164,17 +169,26 @@ export function RoundView({ active, modelState, receivedAt, speaker, send }: Rou
   }, [now, sendAt, talking, sendNow]);
 
   useEffect(() => {
-    if (active.pace === "realistic" && !talking && answerWindow.current.expired(now)) {
+    if (!ending && active.pace === "realistic" && !talking && answerWindow.current.expired(now)) {
       send({ type: "no_start", afterMs: ANSWER_WINDOW_MS });
     }
-  }, [now, talking, active.pace, send]);
+  }, [now, talking, ending, active.pace, send]);
   const windowLeft =
-    active.pace === "realistic" && !talking ? answerWindow.current.left(now) : null;
+    !ending && active.pace === "realistic" && !talking ? answerWindow.current.left(now) : null;
 
-  const remaining = active.remainingMs - (now - receivedAt);
+  // The clock stops when the round is ending: the server froze it, or the candidate just pressed End.
+  const remaining = active.ending
+    ? active.remainingMs
+    : active.remainingMs - ((endSentAt ?? now) - receivedAt);
   const elapsed = active.minutes * 60_000 - remaining;
   const lastQuestion = [...active.transcript].reverse().find((t) => t.speaker === "interviewer");
-  const presence = speaking ? s.speaking : modelState === "listening" ? s.listening : s.thinking;
+  const presence = ending
+    ? s.writingVerdict
+    : speaking
+      ? s.speaking
+      : modelState === "listening"
+        ? s.listening
+        : s.thinking;
 
   return (
     <>
@@ -188,11 +202,21 @@ export function RoundView({ active, modelState, receivedAt, speaker, send }: Rou
           <button
             type="button"
             className="btn"
+            disabled={ending}
             onClick={() => {
-              if (window.confirm(s.endConfirm)) send({ type: "end_round" });
+              if (!window.confirm(s.endConfirm)) return;
+              setEndSentAt(performance.now());
+              send({ type: "end_round" });
             }}
           >
-            {s.end}
+            {ending ? (
+              <span className="working-line">
+                <span className="spinner" aria-hidden="true" />
+                {s.endingButton}
+              </span>
+            ) : (
+              s.end
+            )}
           </button>
         </div>
       </div>
@@ -221,60 +245,67 @@ export function RoundView({ active, modelState, receivedAt, speaker, send }: Rou
           <h1 className="question" aria-live="polite">
             {lastQuestion?.text ?? s.waitingFirst}
           </h1>
-          <p className="muted">{s.nextHint}</p>
-          <div className="stack" style={{ alignItems: "center", gap: 14 }}>
-            <button
-              type="button"
-              className="mic"
-              aria-label={s.holdButton}
-              data-active={talking}
-              disabled={!ptt}
-              onPointerDown={startTalking}
-              onPointerUp={stopTalking}
-              onPointerLeave={stopTalking}
-            >
-              <svg
-                width="34"
-                height="34"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                aria-hidden="true"
-              >
-                <rect x="9" y="3" width="6" height="11" rx="3" />
-                <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-              </svg>
-            </button>
-            <span style={{ fontWeight: 600 }}>{talking ? s.talking : s.hold}</span>
-            {windowLeft !== null && (
-              <p className="window" role="timer" data-urgent={windowLeft <= 2_000}>
-                {s.window(Math.ceil(windowLeft / 1000))}
-                <span className="window-bar" aria-hidden="true">
-                  <span style={{ width: `${(windowLeft / ANSWER_WINDOW_MS) * 100}%` }} />
-                </span>
-              </p>
-            )}
-            <p className="interim">{interim}</p>
-            {sendAt !== null && !talking && (
-              <p className="pending" role="status">
-                {s.sendingIn(Math.max(0, Math.ceil((sendAt - now) / 1000)))}
-              </p>
-            )}
-            {mode === "none" && <p className="errors">{s.noSpeech}</p>}
-            {micError && <p className="errors">{micError}</p>}
-            {lastQuestion && (
+          {!ending && <p className="muted">{s.nextHint}</p>}
+          {ending ? (
+            <p className="ending-card" role="status">
+              <span className="spinner" aria-hidden="true" />
+              {s.endingCard}
+            </p>
+          ) : (
+            <div className="stack" style={{ alignItems: "center", gap: 14 }}>
               <button
                 type="button"
-                className="btn"
-                style={{ color: "var(--muted)" }}
-                onClick={() => speaker.say(lastQuestion.text)}
+                className="mic"
+                aria-label={s.holdButton}
+                data-active={talking}
+                disabled={!ptt}
+                onPointerDown={startTalking}
+                onPointerUp={stopTalking}
+                onPointerLeave={stopTalking}
               >
-                {s.repeat}
+                <svg
+                  width="34"
+                  height="34"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <rect x="9" y="3" width="6" height="11" rx="3" />
+                  <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+                </svg>
               </button>
-            )}
-          </div>
+              <span style={{ fontWeight: 600 }}>{talking ? s.talking : s.hold}</span>
+              {windowLeft !== null && (
+                <p className="window" role="timer" data-urgent={windowLeft <= 2_000}>
+                  {s.window(Math.ceil(windowLeft / 1000))}
+                  <span className="window-bar" aria-hidden="true">
+                    <span style={{ width: `${(windowLeft / ANSWER_WINDOW_MS) * 100}%` }} />
+                  </span>
+                </p>
+              )}
+              <p className="interim">{interim}</p>
+              {sendAt !== null && !talking && (
+                <p className="pending" role="status">
+                  {s.sendingIn(Math.max(0, Math.ceil((sendAt - now) / 1000)))}
+                </p>
+              )}
+              {mode === "none" && <p className="errors">{s.noSpeech}</p>}
+              {micError && <p className="errors">{micError}</p>}
+              {lastQuestion && (
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ color: "var(--muted)" }}
+                  onClick={() => speaker.say(lastQuestion.text)}
+                >
+                  {s.repeat}
+                </button>
+              )}
+            </div>
+          )}
         </section>
         <aside aria-label={s.transcript} ref={asideRef}>
           <span className="label">{s.transcript}</span>

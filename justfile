@@ -11,6 +11,10 @@ setup:
 # Everything that must pass before saying "done"
 check: fmt-check lint typecheck test build
 
+# Run Kobayashi as an app: Claude Code headless, the simulator in your browser
+run: build
+    node bin/kobayashi.mjs
+
 # Build the simulator page (ui/dist) and bundle the MCP server (server/dist/kobayashi.mjs)
 build:
     pnpm --filter @kobayashi/ui build

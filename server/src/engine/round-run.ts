@@ -50,6 +50,9 @@ export class RoundRun {
   readonly #stopped = new AbortController();
   readonly #arrivals: WaitQueue<Arrival>;
   #timeUpLogged = false;
+  /** When the candidate asked to end: the clock stops there. */
+  #endRequestedAt: number | null = null;
+  #endDelivered = false;
 
   constructor(opts: RoundRunOptions, roundType: string, minutes: number) {
     this.#opts = opts;
@@ -63,7 +66,12 @@ export class RoundRun {
   }
 
   elapsedMs(): number {
-    return this.#opts.clock.now() - this.#startedAt;
+    return (this.#endRequestedAt ?? this.#opts.clock.now()) - this.#startedAt;
+  }
+
+  /** True once the candidate asked to end or time ran out: only the verdict is left. */
+  isEnding(): boolean {
+    return this.#endRequestedAt !== null || this.isTimeUp();
   }
 
   remainingMs(): number {
@@ -84,16 +92,22 @@ export class RoundRun {
 
   submitAnswer(answer: Answer): void {
     this.#log({ type: "answer", late: this.isTimeUp(), ...answer });
-    this.#arrivals.push({ type: "answer", ...answer });
+    // Words that arrive after the candidate ended the round are kept in the log, not asked about.
+    if (this.#endRequestedAt === null) this.#arrivals.push({ type: "answer", ...answer });
   }
 
+  /** The candidate ended the round: the clock stops now. Pressing End again changes nothing. */
   endByUser(): void {
+    if (this.#endRequestedAt !== null) return;
+    this.#endRequestedAt = this.#opts.clock.now();
+    this.#stopped.abort();
     this.#log({ type: "ended_by_user" });
     this.#arrivals.push({ type: "ended_by_user" });
   }
 
   /** Realistic pace: the candidate did not start answering within the window after a question. */
   noStart(afterMs: number): void {
+    if (this.isEnding()) return;
     this.#log({ type: "no_start", afterMs });
     this.#arrivals.push({ type: "no_start", afterMs });
   }
@@ -104,9 +118,20 @@ export class RoundRun {
    * aborts.
    */
   async listen(signal: AbortSignal): Promise<RoundListenResult> {
+    // Once the candidate has ended the round, every listen says so at once: nothing else is coming.
+    if (this.#endDelivered)
+      return { type: "ended_by_user", remainingSeconds: this.remainingSeconds() };
     // Arrivals first, even after the deadline: a late answer is still the candidate's.
-    const arrival = await this.#arrivals.next(signal, this.remainingMs());
+    const arrival = await this.#arrivals.next(
+      signal,
+      this.#endRequestedAt === null ? this.remainingMs() : 0,
+    );
+    if (arrival?.type === "ended_by_user") this.#endDelivered = true;
     if (arrival) return { ...arrival, remainingSeconds: this.remainingSeconds() };
+    if (this.#endRequestedAt !== null) {
+      this.#endDelivered = true;
+      return { type: "ended_by_user", remainingSeconds: this.remainingSeconds() };
+    }
     this.#markTimeUp();
     return { type: "time_up", remainingSeconds: 0 };
   }

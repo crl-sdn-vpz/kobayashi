@@ -63,6 +63,32 @@ describe("SessionStore", () => {
     );
   });
 
+  it("starts a session over from another, reusing research only for the same company", () => {
+    const original = store.create({
+      role: "SRE",
+      seniority: "mid",
+      company: "Acme",
+      topics: ["k8s"],
+    });
+    store.saveResearch(original.id, "Acme runs three rounds.", []);
+    const again = store.create(
+      { role: "SRE", seniority: "senior", company: "Acme", topics: ["k8s"] },
+      original.id,
+    );
+    assert.equal(again.copiedFrom, original.id);
+    assert.match(store.readText(again.id, "research.md") ?? "", /Acme runs three rounds/);
+    const elsewhere = store.create(
+      { role: "SRE", seniority: "mid", company: "Globex", topics: ["k8s"] },
+      original.id,
+    );
+    assert.equal(store.readText(elsewhere.id, "research.md"), null);
+    assert.throws(
+      () =>
+        store.create({ role: "SRE", seniority: "mid", topics: ["k8s"] }, "2026-01-01-nope-0000"),
+      /no session|not found|does not exist/i,
+    );
+  });
+
   it("tracks round state, appends events in order and locks the plan once a round starts", () => {
     const s = store.create({ role: "SRE", seniority: "mid", topics: ["on-call"] });
     store.savePlan(s.id, plan);

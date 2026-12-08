@@ -25,6 +25,9 @@ export interface UiServerOptions {
   onMessage: (message: ClientMessage) => void;
   /** A page connected; return what it should receive first. */
   onConnect: () => ServerMessage[];
+  /** Fixed port and token, set by the kobayashi launcher so it can print the URL; random otherwise. */
+  port?: number;
+  token?: string;
 }
 
 /**
@@ -34,13 +37,15 @@ export interface UiServerOptions {
  */
 export class UiServer {
   readonly #opts: UiServerOptions;
-  readonly #token = randomBytes(16).toString("hex");
+  readonly #token: string;
   readonly #sockets = new Set<WebSocket>();
   #server: Server | null = null;
+  #starting: Promise<void> | null = null;
   #port = 0;
 
   constructor(opts: UiServerOptions) {
     this.#opts = opts;
+    this.#token = opts.token ?? randomBytes(16).toString("hex");
   }
 
   get clientCount(): number {
@@ -49,13 +54,22 @@ export class UiServer {
 
   /** Starts the server on first use; returns the page's URL (it carries the token). */
   async url(): Promise<string> {
-    if (!this.#server) await this.#start();
+    this.#starting ??= this.#start();
+    await this.#starting;
     return `http://localhost:${this.#port}/?t=${this.#token}`;
   }
 
   broadcast(message: ServerMessage): void {
     const data = JSON.stringify(message);
     for (const socket of this.#sockets) socket.send(data);
+  }
+
+  /** Tells every page the server is going away, then stops. */
+  async shutdown(): Promise<void> {
+    this.broadcast({ type: "shutdown" });
+    // Give the message a moment to leave before the sockets are cut.
+    await new Promise((done) => setTimeout(done, 200));
+    await this.close();
   }
 
   async close(): Promise<void> {
@@ -86,7 +100,7 @@ export class UiServer {
     });
     await new Promise<void>((done, fail) => {
       server.once("error", fail);
-      server.listen(0, "127.0.0.1", () => done());
+      server.listen(this.#opts.port ?? 0, "127.0.0.1", () => done());
     });
     this.#server = server;
     this.#port = (server.address() as AddressInfo).port;

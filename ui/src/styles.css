@@ -904,3 +904,44 @@ details ul {
     border-top-color: var(--coral);
   }
 }
+
+.ending-card {
+  margin: 0;
+  max-width: 520px;
+  padding: 20px 24px;
+  border-radius: 12px;
+  border: 1px solid var(--rule);
+  background: var(--panel);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  animation: enter 0.3s ease-out;
+}
+
+/* Saved sessions: continue, or start over from the briefing */
+.session-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--rule);
+}
+.session-card .session-name {
+  font-weight: 600;
+}
+.session-card .muted {
+  font-size: 13px;
+}
+.copy-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: var(--highlight);
+  font-size: 14px;
+  animation: enter 0.3s ease-out;
+}
