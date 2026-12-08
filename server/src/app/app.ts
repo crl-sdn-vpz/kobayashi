@@ -11,8 +11,8 @@ import {
 } from "@kobayashi/protocol";
 import type { Challenges } from "../challenge/challenges.ts";
 import type { ActiveRound, ActiveRounds } from "../engine/active-rounds.ts";
-import { integrityReport } from "../engine/integrity.ts";
 import type { Inbox } from "../engine/inbox.ts";
+import { integrityReport } from "../engine/integrity.ts";
 import { KobayashiError } from "../errors.ts";
 import type { SessionStore } from "../store/session-store.ts";
 
@@ -118,6 +118,11 @@ export class App {
         store.session(message.sessionId);
         this.show("plan", message.sessionId);
         inbox.push({ type: "session_opened", sessionId: message.sessionId });
+        return;
+      }
+      case "archive_session": {
+        store.setArchived(message.sessionId, message.archived);
+        this.publish();
         return;
       }
       case "plan_accept": {
@@ -315,9 +320,11 @@ export class App {
       appMode: this.#opts.appMode ?? false,
       sessions: store.list().map((s) => {
         const states = store.roundStates(s.id);
+        const lastDone = states.lastIndexOf("done");
         return {
           ...s,
           rounds: { planned: states.length, done: states.filter((r) => r === "done").length },
+          lastVerdict: lastDone < 0 ? null : (store.verdict(s.id, lastDone + 1)?.verdict ?? null),
           briefing: store.briefing(s.id),
         };
       }),

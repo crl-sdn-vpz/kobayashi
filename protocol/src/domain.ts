@@ -167,6 +167,8 @@ export const sessionSchema = z.object({
   copiedFrom: sessionIdSchema.nullable(),
   /** A practice copy that asks the same main questions as the session it was copied from. */
   repeatQuestions: z.boolean().default(false),
+  /** Hidden from the home page's list until the user restores it. */
+  archived: z.boolean().default(false),
 });
 export type Session = z.infer<typeof sessionSchema>;
 

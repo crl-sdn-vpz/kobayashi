@@ -1,17 +1,15 @@
 import {
-  RESOURCE_EXTENSIONS,
-  RESOURCE_MAX_BYTES,
-  RESOURCE_MAX_FILES,
-  type AppState,
   type Briefing,
   briefingSchema,
   type ClientMessage,
   PACES,
   type Pace,
+  RESOURCE_EXTENSIONS,
+  RESOURCE_MAX_BYTES,
+  RESOURCE_MAX_FILES,
   type SessionSummary,
 } from "@kobayashi/protocol";
 import { type FormEvent, useState } from "react";
-import { PractiseAgain } from "../components/PractiseAgain.tsx";
 import { strings } from "../strings.ts";
 
 const sessionName = (session: SessionSummary) =>
@@ -20,8 +18,10 @@ const sessionName = (session: SessionSummary) =>
 const s = strings.briefing;
 
 interface BriefingProps {
-  state: AppState | null;
+  /** A saved session to start over from: the form starts with its briefing. */
+  from: SessionSummary | null;
   send: (message: ClientMessage) => void;
+  onBack: () => void;
 }
 
 interface Upload {
@@ -50,14 +50,17 @@ const lines = (text: string) =>
     .map((l) => l.replace(/^\s*[-*•]\s*/, "").trim())
     .filter(Boolean);
 
-export function BriefingView({ state, send }: BriefingProps) {
-  const [role, setRole] = useState("");
-  const [seniority, setSeniority] = useState("Senior");
-  const [jd, setJd] = useState("");
-  const [company, setCompany] = useState("");
-  const [known, setKnown] = useState("");
-  const [links, setLinks] = useState<string[]>([]);
-  const [pace, setPace] = useState<Pace>("relaxed");
+export function BriefingView({ from, send, onBack }: BriefingProps) {
+  const b = from?.briefing ?? null;
+  const [role, setRole] = useState(b?.role ?? "");
+  const [seniority, setSeniority] = useState<string>(
+    s.seniorities.find((l) => l.toLowerCase() === b?.seniority.toLowerCase()) ?? "Senior",
+  );
+  const [jd, setJd] = useState(b ? (b.jobDescription ?? (b.topics ?? []).join("\n")) : "");
+  const [company, setCompany] = useState(b?.company ?? "");
+  const [known, setKnown] = useState((b?.knownQuestions ?? []).join("\n"));
+  const [links, setLinks] = useState<string[]>((b?.links ?? []).map((l) => l.url));
+  const [pace, setPace] = useState<Pace>(b?.pace ?? "relaxed");
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [fileErrors, setFileErrors] = useState<string[]>([]);
 
@@ -77,23 +80,9 @@ export function BriefingView({ state, send }: BriefingProps) {
   };
   const [errors, setErrors] = useState<string[]>([]);
   // Starting over from a saved session: its id, plus the briefing fields the form does not show.
-  const [copy, setCopy] = useState<{ from: SessionSummary; extra: Partial<Briefing> } | null>(null);
-
-  const startOver = (session: SessionSummary) => {
-    const b = session.briefing;
-    if (!b) return;
-    setRole(b.role);
-    const level = s.seniorities.find((l) => l.toLowerCase() === b.seniority.toLowerCase());
-    setSeniority(level ?? "Senior");
-    setJd(b.jobDescription ?? (b.topics ?? []).join("\n"));
-    setCompany(b.company ?? "");
-    setKnown((b.knownQuestions ?? []).join("\n"));
-    setLinks((b.links ?? []).map((l) => l.url));
-    setPace(b.pace ?? "relaxed");
-    setErrors([]);
-    setCopy({ from: session, extra: b.notes ? { notes: b.notes } : {} });
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  const [copy, setCopy] = useState<{ from: SessionSummary; extra: Partial<Briefing> } | null>(
+    from && b ? { from, extra: b.notes ? { notes: b.notes } : {} } : null,
+  );
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -131,6 +120,9 @@ export function BriefingView({ state, send }: BriefingProps) {
     <main className="page">
       <section>
         <div className="stack">
+          <button type="button" className="link-button" onClick={onBack}>
+            {s.back}
+          </button>
           <span className="label primary">{s.eyebrow}</span>
           <h1>{s.title}</h1>
           <p className="lead">{s.lead}</p>
@@ -309,56 +301,6 @@ export function BriefingView({ state, send }: BriefingProps) {
           </div>
         </form>
       </section>
-      <aside>
-        <div className="card">
-          <span className="label">{s.sessions}</span>
-          {state?.sessions.length ? (
-            state.sessions.map((session) => (
-              <div key={session.id} className="session-card">
-                <span className="session-name">{sessionName(session)}</span>
-                <span className="muted">
-                  {session.rounds.planned} rounds · {session.rounds.done} done ·{" "}
-                  {session.status.replace("_", " ")}
-                </span>
-                <div className="row">
-                  <button
-                    type="button"
-                    className="btn small"
-                    onClick={() => send({ type: "open_session", sessionId: session.id })}
-                  >
-                    {s.continueSession}
-                  </button>
-                  {session.rounds.planned > 0 && (
-                    <PractiseAgain
-                      label={strings.practise.session}
-                      onPick={(questions) =>
-                        send({ type: "practise_again", sessionId: session.id, questions })
-                      }
-                    />
-                  )}
-                  {session.briefing && (
-                    <button type="button" className="btn small" onClick={() => startOver(session)}>
-                      {s.startOver}
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))
-          ) : (
-            <p>{s.noSessions}</p>
-          )}
-        </div>
-        <div className="card plain">
-          <span className="label">{s.rulesTitle}</span>
-          <p>{s.rules[0]}</p>
-          <p>{s.rules[1]}</p>
-          <p>
-            {s.rules[2]} <span style={{ color: "var(--primary)" }}>PASS</span> or{" "}
-            <span style={{ color: "var(--red)" }}>REJECTED</span>.
-          </p>
-          <p>{s.rules[3]}</p>
-        </div>
-      </aside>
     </main>
   );
 }

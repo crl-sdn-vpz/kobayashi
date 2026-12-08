@@ -19,6 +19,8 @@ const EXTENSIONS: Record<string, string> = {
  */
 export const LOCALE = "en-US";
 
+const ROUND_WORDS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+
 export const strings = {
   brand: "KOBAYASHI",
   nav: { briefing: "01 BRIEFING", plan: "02 PLAN", round: "03 ROUNDS", debrief: "04 DEBRIEF" },
@@ -42,7 +44,48 @@ export const strings = {
     ended:
       'Session ended. Claude has stopped and uses no tokens. To continue, say "continue Kobayashi" in Claude Code.',
   },
+  home: {
+    issue: "a practice zine for engineers who want the job",
+    waiting: (round: number) => `round ${ROUND_WORDS[round] ?? round} is waiting.`,
+    planWaiting: "your plan is waiting.",
+    continueLead: (name: string, done: number, planned: number) =>
+      `${name}. ${done} of ${planned} rounds done. Pick up where you left off: Kobi remembers.`,
+    continue: "continue →",
+    note: "← you've got this. probably.",
+    firstTitle: "practise the interview before the interview.",
+    firstLead:
+      "Kobi, your interviewer, runs a real loop with you: timed rounds, out loud, with code and a whiteboard. Every round ends in PASS or NOT YET, with the evidence.",
+    poison: "— PICK YOUR POISON —",
+    warmup: ["① quick warm-up", "one round, 15 minutes, no prep."],
+    presets: ["② a preset loop", "written by people & AI. steal one."],
+    jobPost: ["③ paste a job post", "Kobi guesses the loop that company runs."],
+    firstHint: "↑ psst. first time? start with ①",
+    stubs: "the stubs",
+    stubsHint: "(newest first · press / to search)",
+    open: "open",
+    done: "done",
+    search: "Search company, role or level",
+    archive: (n: number) => `archive (${n})`,
+    backToStubs: "← back to the stubs",
+    archiveTitle: "the archive",
+    admit: "ADMIT ONE",
+    rounds: (done: number, planned: number) =>
+      planned === 0 ? "no plan yet" : `${done} of ${planned} rounds`,
+    tries: (n: number) => `${n} tries, folded into one stub`,
+    stamp: { PASS: "PASS", REJECTED: "NOT YET" } as const,
+    menu: (name: string) => `More actions for ${name}`,
+    practiseSame: "practise again · same questions",
+    practiseNew: "practise again · new questions",
+    startOver: "start over with a new plan",
+    archiveIt: "archive",
+    restore: "restore",
+    more: (n: number) => `show ${n} more`,
+    noMatch: "nothing matches. try a company or a role.",
+    empty: "no stubs yet. your first interview prints one here.",
+    footer: "printed locally · runs on Claude today · other models next",
+  },
   briefing: {
+    back: "← back",
     eyebrow: "NEW SIMULATION",
     title: "Brief the simulator.",
     lead: "Tell Kobayashi what you are walking into. It builds the full interview loop, round by round, and runs it against the clock.",
@@ -76,20 +119,9 @@ export const strings = {
     },
     submit: "Generate interview plan →",
     saved: "Saved as a reusable session.",
-    sessions: "SAVED SESSIONS",
-    noSessions: "No sessions yet.",
-    continueSession: "Continue",
-    startOver: "Start over with a new plan",
     copyNote: (name: string) =>
       `Starting over from "${name}". Change anything you like, then generate a new plan. The original session stays as it is, and its company research is reused.`,
     copyCancel: "Clear",
-    rulesTitle: "RULES OF THE SIMULATOR",
-    rules: [
-      "Rounds are timed and end when the clock does.",
-      "You speak; the interviewer speaks back.",
-      "Every round ends in one of two verdicts:",
-      "No outside help. The test only works if you take it straight.",
-    ],
   },
   plan: {
     session: (company: string | null, role: string) =>
@@ -326,7 +358,6 @@ export const strings = {
     loop: "Practise the whole loop again",
     loopHelp:
       "A fresh copy of this session with the same plan: no new planning, so no tokens until you start a round.",
-    session: "Practise again (same plan)",
   },
   starting: {
     mic: (n: number) => `Allow microphone access in your browser to start round ${n}.`,

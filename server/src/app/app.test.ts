@@ -189,6 +189,18 @@ describe("App", () => {
     assert.throws(() => app.handle({ type: "end_session" }), /end the round/);
   });
 
+  it("archives and restores a session without waking Claude", () => {
+    const { app, submit } = setup();
+    const id = submit();
+    const summary = () => app.state().sessions.find((x) => x.id === id);
+    assert.equal(summary()?.archived, false);
+    assert.equal(summary()?.lastVerdict, null);
+    app.handle({ type: "archive_session", sessionId: id, archived: true });
+    assert.equal(summary()?.archived, true);
+    app.handle({ type: "archive_session", sessionId: id, archived: false });
+    assert.equal(summary()?.archived, false);
+  });
+
   it("shows a requested round as starting, and practises again without Claude", async () => {
     const { app, store, inbox, submit } = setup();
     const id = submit();

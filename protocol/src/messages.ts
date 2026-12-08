@@ -1,30 +1,30 @@
 import * as z from "zod/v4";
 import {
-  type Briefing,
-  type Pace,
   alternativeSchema,
   type BoardElement,
+  type Briefing,
   boardImageSchema,
   boardSceneSchema,
   briefingSchema,
+  type ChallengeStack,
   CODE_LANGUAGES,
   type CodeLanguage,
-  type ChallengeStack,
   type IntegrityReport,
-  type ProjectFile,
-  projectFilesSchema,
-  sourcePathSchema,
-  type Prep,
-  RESOURCE_MAX_FILES,
-  resourceUploadSchema,
   type LineRange,
   lineRangeSchema,
-  type Problem,
+  type Pace,
   type Plan,
+  type Prep,
+  type Problem,
+  type ProjectFile,
+  projectFilesSchema,
+  RESOURCE_MAX_FILES,
   type RoundType,
+  resourceUploadSchema,
   type SayKind,
   type Session,
   sessionIdSchema,
+  sourcePathSchema,
   type VerdictFile,
 } from "./domain.ts";
 
@@ -141,6 +141,11 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
     /** Start this round of the copy straight away. */
     round: z.number().int().min(1).optional(),
   }),
+  z.object({
+    type: z.literal("archive_session"),
+    sessionId: sessionIdSchema,
+    archived: z.boolean(),
+  }),
   z.object({ type: z.literal("end_session") }),
 ]);
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
@@ -234,6 +239,8 @@ export interface CodingState {
 
 export interface SessionSummary extends Session {
   rounds: { planned: number; done: number };
+  /** The verdict of the last round finished, null before any. */
+  lastVerdict: "PASS" | "REJECTED" | null;
   /** So the page can start a new session from it. */
   briefing: Briefing | null;
 }

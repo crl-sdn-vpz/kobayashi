@@ -5,9 +5,9 @@ import {
   RUNNABLE_ROUND_TYPES,
 } from "@kobayashi/protocol";
 import { useEffect, useRef, useState } from "react";
-import { clock, minutesTotal } from "../format.ts";
 import { PractiseAgain } from "../components/PractiseAgain.tsx";
 import { PrepAside } from "../components/PrepAside.tsx";
+import { clock, minutesTotal } from "../format.ts";
 import { strings } from "../strings.ts";
 
 const s = strings.plan;

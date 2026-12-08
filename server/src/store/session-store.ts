@@ -10,12 +10,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { challengeExample, readChallenge, writeChallenge } from "../challenge/folder.ts";
-import { KobayashiError } from "../errors.ts";
 import {
   type Briefing,
-  type Challenge,
   briefingSchema,
+  type Challenge,
   type Plan,
   type Prep,
   planSchema,
@@ -29,6 +27,8 @@ import {
   storedEventSchema,
   type VerdictFile,
 } from "@kobayashi/protocol";
+import { challengeExample, readChallenge, writeChallenge } from "../challenge/folder.ts";
+import { KobayashiError } from "../errors.ts";
 
 export type RoundState = "not_started" | "started" | "done";
 
@@ -68,6 +68,7 @@ export class SessionStore {
       status: "briefed",
       copiedFrom,
       repeatQuestions: false,
+      archived: false,
     };
     const dir = this.#dir(id);
     mkdirSync(join(dir, "resources"), { recursive: true });
@@ -107,6 +108,10 @@ export class SessionStore {
 
   setStatus(id: string, status: Session["status"]): void {
     writeJson(join(this.#dir(id), "session.json"), { ...this.session(id), status });
+  }
+
+  setArchived(id: string, archived: boolean): void {
+    writeJson(join(this.#dir(id), "session.json"), { ...this.session(id), archived });
   }
 
   /**

@@ -1,13 +1,14 @@
-import type { ClientMessage, ViewName } from "@kobayashi/protocol";
+import type { ClientMessage, SessionSummary, ViewName } from "@kobayashi/protocol";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Header } from "./components/Header.tsx";
 import { useServer } from "./connection.ts";
 import { Speaker } from "./speech/speaker.ts";
+import { strings } from "./strings.ts";
 import { BriefingView } from "./views/Briefing.tsx";
 import { DebriefView } from "./views/Debrief.tsx";
+import { HomeView } from "./views/Home.tsx";
 import { PlanView } from "./views/Plan.tsx";
 import { RoundView } from "./views/Round.tsx";
-import { strings } from "./strings.ts";
 
 /**
  * Asks for the microphone during a click, before a round starts, so the permission prompt never
@@ -32,6 +33,8 @@ export function App() {
   const speaker = useMemo(() => new Speaker(), []);
   const [view, setView] = useState<ViewName>("briefing");
   const [debriefRound, setDebriefRound] = useState<number | null>(null);
+  // On the briefing view: the home page (null), or the brief, empty or from a saved session.
+  const [brief, setBrief] = useState<{ from: SessionSummary | null } | null>(null);
 
   // Follow the server whenever it asks for a view (a new seq); otherwise the tabs are the user's.
   const seq = state?.view.seq ?? 0;
@@ -39,6 +42,7 @@ export function App() {
   useEffect(() => {
     if (!state) return;
     setView(state.view.name);
+    setBrief(null);
     if (state.view.name === "debrief") setDebriefRound(state.view.round);
   }, [seq]);
 
@@ -110,13 +114,26 @@ export function App() {
         micFor={micFor}
       />
     );
+  } else if (brief) {
+    body = <BriefingView from={brief.from} send={send} onBack={() => setBrief(null)} />;
   } else {
-    body = <BriefingView state={state} send={send} />;
+    body = (
+      <HomeView
+        state={state}
+        connected={connected}
+        send={send}
+        onBrief={(from) => {
+          setBrief({ from });
+          window.scrollTo({ top: 0 });
+        }}
+      />
+    );
   }
+  const home = view === "briefing" && !brief;
 
   return (
     <div className="app">
-      {view !== "round" && (
+      {view !== "round" && !home && (
         <Header
           state={state}
           connected={connected}
@@ -136,7 +153,7 @@ export function App() {
           {error}
         </p>
       )}
-      <div className="view" key={view}>
+      <div className="view" key={home ? "home" : view}>
         {body}
       </div>
     </div>
