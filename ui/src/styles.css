@@ -1157,3 +1157,69 @@ span.btn.working-line {
   font-size: 13px;
   animation: enter 0.2s ease-out;
 }
+
+/* Whiteboard round: board · interviewer */
+.board-round {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  min-height: 0;
+  height: calc(100vh - 81px);
+}
+.board-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.board-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 28px;
+  border-bottom: 1px solid var(--rule);
+}
+.board-head h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.2;
+}
+.board-head .requirements,
+.board-head .since {
+  font-size: 13px;
+}
+.board-head .since {
+  white-space: nowrap;
+  font-family: var(--display);
+}
+.board-canvas {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.board-canvas .excalidraw {
+  --color-primary: #235a6e;
+  --color-primary-darker: #173f4e;
+  --color-primary-darkest: #173f4e;
+  --color-primary-light: #f7e2cc;
+}
+.board-round > aside {
+  border-left: 1px solid var(--rule);
+  background: var(--panel);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overflow-y: auto;
+}
+/*
+ * Excalidraw extras with no place in an interview, or that need a remote service the page's CSP
+ * blocks: the shared library, web embeds and the "Generate" group (Mermaid import).
+ */
+/* Excalidraw only appears in the whiteboard round; its menus can render outside the board. */
+.excalidraw .default-sidebar-trigger.default-sidebar-trigger,
+.excalidraw .dropdown-menu .dropdown-menu-item-base[data-testid="toolbar-embeddable"],
+.excalidraw .dropdown-menu-group-title.dropdown-menu-group-title {
+  display: none;
+}

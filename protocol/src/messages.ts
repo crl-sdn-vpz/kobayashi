@@ -3,6 +3,9 @@ import {
   type Briefing,
   type Pace,
   alternativeSchema,
+  type BoardElement,
+  boardImageSchema,
+  boardSceneSchema,
   briefingSchema,
   CODE_LANGUAGES,
   type CodeLanguage,
@@ -52,6 +55,22 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
     language: z.enum(CODE_LANGUAGES),
     autocomplete: z.boolean(),
   }),
+  /** Whiteboard rounds: the scene after a change, and now and then a PNG of the whole board. */
+  z.object({
+    type: z.literal("board_update"),
+    scene: boardSceneSchema,
+    image: boardImageSchema.nullable(),
+  }),
+  /** Whiteboard rounds: the candidate explains a region (the selected shapes) or the whole board. */
+  z.object({
+    type: z.literal("board_checkpoint"),
+    text: z.string().trim().max(20_000),
+    alternatives: z.array(alternativeSchema).max(5),
+    speakingMs: z.number().int().min(0),
+    scene: boardSceneSchema,
+    selection: z.array(z.string().max(100)).max(5000),
+    image: boardImageSchema.nullable(),
+  }),
   /** The candidate pressed or released the talk key (coding rounds time the quiet from it). */
   z.object({ type: z.literal("talk"), talking: z.boolean() }),
   /** Coding rounds: the candidate explains a piece of code (or all of it, with no selection). */
@@ -89,6 +108,18 @@ export interface TranscriptEntry {
   startDelayMs?: number;
   /** Set on a coding checkpoint: the lines explained, or null for the whole file. */
   checkpoint?: LineRange | null;
+  /** Set on a whiteboard checkpoint: the shapes explained, or null for the whole board. */
+  region?: string[] | null;
+}
+
+export interface BoardState {
+  problem: Problem | null;
+  scene: BoardElement[];
+  checkpoints: number;
+  sinceCheckpointMs: number;
+  nudgeAfterMs: number;
+  quietMs: number;
+  quietAfterMs: number;
 }
 
 export interface CodingState {
@@ -126,6 +157,8 @@ export interface ActiveRoundState {
   transcript: TranscriptEntry[];
   /** Coding rounds only. */
   coding: CodingState | null;
+  /** Whiteboard rounds only. */
+  board: BoardState | null;
 }
 
 export interface CurrentSession {

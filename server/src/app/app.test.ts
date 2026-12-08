@@ -36,7 +36,7 @@ const plan: Plan = {
       signals: [{ id: "works", description: "working code", mustHave: true }],
     },
     {
-      type: "whiteboard",
+      type: "behavioural",
       title: "Design",
       minutes: 60,
       focus: "notifications",
@@ -104,7 +104,7 @@ describe("App", () => {
     );
     assert.throws(
       () => app.handle({ type: "round_request", sessionId: id, round: 3 }),
-      /whiteboard rounds are not available/,
+      /behavioural rounds are not available/,
     );
     assert.throws(
       () => app.handle({ type: "round_request", sessionId: id, round: 4 }),

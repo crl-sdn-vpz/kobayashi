@@ -29,11 +29,19 @@ export const roundNumberSchema = z
   .min(1)
   .describe("1-based round number from the plan");
 
-/** Runs a tool body; returns its value as JSON text, or a fixable error as an `isError` result. */
+/**
+ * Runs a tool body; returns its value as JSON text, or a fixable error as an `isError` result.
+ * Board images (`image`, `finalBoard.image`: base64 PNG) go out as image content, not as text.
+ */
 export async function respond(body: () => unknown): Promise<CallToolResult> {
   try {
-    const value = await body();
-    return { content: [{ type: "text", text: JSON.stringify(value, null, 2) }] };
+    const { value, images } = takeImages(await body());
+    return {
+      content: [
+        { type: "text", text: JSON.stringify(value, null, 2) },
+        ...images.map((data) => ({ type: "image" as const, data, mimeType: "image/png" })),
+      ],
+    };
   } catch (error) {
     if (error instanceof KobayashiError || error instanceof z.ZodError) {
       return { isError: true, content: [{ type: "text", text: error.message }] };
@@ -49,4 +57,27 @@ export async function ensurePage(
   const url = await page.url();
   const browserOpened = page.clientCount === 0 ? await page.open(url) : false;
   return { url, browserOpened, pagesConnected: page.clientCount };
+}
+
+function takeImages(value: unknown): { value: unknown; images: string[] } {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return { value, images: [] };
+  }
+  const images: string[] = [];
+  const copy: Record<string, unknown> = { ...value };
+  if (typeof copy.image === "string") {
+    images.push(copy.image);
+    copy.image = "attached below";
+  }
+  const final = copy.finalBoard;
+  if (
+    typeof final === "object" &&
+    final !== null &&
+    "image" in final &&
+    typeof final.image === "string"
+  ) {
+    images.push(final.image);
+    copy.finalBoard = { ...final, image: "attached below" };
+  }
+  return { value: copy, images };
 }

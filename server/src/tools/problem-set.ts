@@ -9,7 +9,7 @@ export function registerProblemSet(server: McpServer, { rounds, app }: ToolDeps)
     {
       title: "Change the problem",
       description:
-        "Coding rounds: replace the problem shown beside the editor, for example to add a requirement or unlock part 2. Give the whole problem, not only the change; the candidate's code stays. Say the change aloud too.",
+        "Coding and whiteboard rounds: replace the problem shown beside the editor or above the board, for example to add a requirement, record the requirements you agreed, or unlock part 2. Give the whole problem, not only the change; the candidate's code or board stays. Say the change aloud too.",
       inputSchema: z.object({ sessionId: sessionIdSchema, problem: problemSchema }),
     },
     ({ sessionId, problem }) =>

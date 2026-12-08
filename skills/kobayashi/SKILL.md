@@ -72,7 +72,8 @@ for the role and seniority. For `plan_save`:
 - Each round: type, title, minutes, focus, signals as `rubrics.md` describes, and `vocabulary`:
   10–30 technical terms the candidate is likely to say (names of tools, patterns, algorithms).
   The page uses them to help speech recognition.
-- Only round types with a playbook in `rounds/` can be run now: `questionnaire` and `coding`. Keep
+- Only round types with a playbook in `rounds/` can be run now: `questionnaire`, `coding` and
+  `whiteboard`. Keep
   other rounds if the real loop has them; the page marks them "not available yet".
 
 ## A round (voice)
@@ -97,6 +98,9 @@ After `round_start` and the opening `say`, loop:
   `nudge_due` (10 minutes without a checkpoint: ask for one) and `quiet` (nobody spoke for a
   while: get them thinking aloud). `problem_set` changes the
   requirements mid-round. `time_up` and `ended_by_user` carry `finalCode` for the final review.
+- Whiteboard rounds (`rounds/whiteboard.md`) work like coding rounds, with the board instead of
+  code: `checkpoint`, `nudge_due` and `quiet` carry the board as text and its diff, checkpoints
+  also an image of the selected region, and the end `finalBoard`.
 - `time_up`: `say` one short closing line, then `round_end` with `endedBy: "time_up"`.
 - `ended_by_user`: `say` a brief acknowledgement, then `round_end` with `endedBy: "candidate"`.
 - After `time_up` or `ended_by_user`, never call `listen` again for that round: the clock has
@@ -112,9 +116,8 @@ or suggest it.
 ## Text mode (only when the user asks to stay in the terminal)
 
 Collect the briefing in the chat and call `session_create`. Present the plan in the chat and, once
-accepted, `plan_save` it as `accepted`. Start rounds with `round_start` `mode: "text"` (coding rounds need the page's editor: say so and
-skip them in text mode). After each
-`say`, show the line as `**INTERVIEWER:** <line>` under a status line such as
+accepted, `plan_save` it as `accepted`. Start rounds with `round_start` `mode: "text"` (coding and
+whiteboard rounds need the page: say so and skip them in text mode). After each `say`, show the line as `**INTERVIEWER:** <line>` under a status line such as
 `ROUND 1 · QUESTIONNAIRE · 14 MIN LEFT` (from `remainingSeconds`, in whole minutes rounded up), and
 end your turn. The user's next message is the answer: pass it verbatim as `listen`'s `answer`.
 Give the debrief from `feedback.md` in the chat.
