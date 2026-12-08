@@ -10,6 +10,7 @@ import { clock, duration, seconds } from "../format.ts";
 import type { Speaker } from "../speech/speaker.ts";
 import { useVoice, type Voice } from "../speech/useVoice.ts";
 import { strings } from "../strings.ts";
+import { BoardMain } from "./BoardRound.tsx";
 import { CodingMain } from "./CodingRound.tsx";
 
 const s = strings.round;
@@ -27,6 +28,8 @@ export function RoundView({ active, modelState, receivedAt, speaker, send }: Rou
   const [endSentAt, setEndSentAt] = useState<number | null>(null);
   const ending = active.ending || endSentAt !== null;
   const coding = active.type === "coding" ? active.coding : null;
+  const board = active.type === "whiteboard" ? active.board : null;
+  const work = coding ?? board;
   // A coding checkpoint waiting for the candidate's explanation: the next answer becomes it.
   const compose = useRef<Parameters<typeof useVoice>[0]["compose"]>(undefined);
   const voice = useVoice({
@@ -59,12 +62,14 @@ export function RoundView({ active, modelState, receivedAt, speaker, send }: Rou
         <span className="label">
           {coding
             ? strings.coding.header(active.round, active.title)
-            : s.header(active.round, active.title)}
+            : board
+              ? strings.board.header(active.round, active.title)
+              : s.header(active.round, active.title)}
         </span>
         <div className="row" style={{ gap: 24 }}>
           <span className="label">
-            {coding
-              ? strings.coding.checkpoints(coding.checkpoints)
+            {work
+              ? strings.coding.checkpoints(work.checkpoints)
               : s.question(Math.max(1, active.questions))}
           </span>
           <span className="timer" role="timer" aria-label="Time left">
@@ -75,7 +80,12 @@ export function RoundView({ active, modelState, receivedAt, speaker, send }: Rou
             className="btn"
             disabled={ending}
             onClick={() => {
-              if (!window.confirm(coding ? strings.coding.endConfirm : s.endConfirm)) return;
+              const confirmText = coding
+                ? strings.coding.endConfirm
+                : board
+                  ? strings.board.endConfirm
+                  : s.endConfirm;
+              if (!window.confirm(confirmText)) return;
               setEndSentAt(performance.now());
               send({ type: "end_round" });
             }}
@@ -85,7 +95,7 @@ export function RoundView({ active, modelState, receivedAt, speaker, send }: Rou
                 <span className="spinner" aria-hidden="true" />
                 {s.endingButton}
               </span>
-            ) : coding ? (
+            ) : work ? (
               strings.coding.end
             ) : (
               s.end
@@ -104,6 +114,19 @@ export function RoundView({ active, modelState, receivedAt, speaker, send }: Rou
         <CodingMain
           active={active}
           coding={coding}
+          receivedAt={receivedAt}
+          voice={voice}
+          presence={presence}
+          ending={ending}
+          send={send}
+          setCompose={(fn) => {
+            compose.current = fn;
+          }}
+        />
+      ) : board ? (
+        <BoardMain
+          active={active}
+          board={board}
           receivedAt={receivedAt}
           voice={voice}
           presence={presence}
@@ -289,6 +312,7 @@ function Entry({ entry }: { entry: TranscriptEntry }) {
   const parts = [who, clock(entry.elapsedMs)];
   if (entry.kind === "follow_up") parts.push(s.followUp);
   if (entry.checkpoint !== undefined) parts.push(strings.coding.checkpointLabel(entry.checkpoint));
+  if (entry.region !== undefined) parts.push(strings.board.regionLabel(entry.region));
   if (entry.startDelayMs !== undefined) parts.push(s.startedAfter(seconds(entry.startDelayMs)));
   if (entry.speakingMs) parts.push(duration(entry.speakingMs));
   return (

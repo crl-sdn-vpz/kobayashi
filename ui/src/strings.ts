@@ -176,6 +176,26 @@ export const strings = {
     editorLoading: "Loading the editor…",
     editorFailed: "The code editor failed to load. Reload the page.",
   },
+  board: {
+    header: (n: number, title: string) =>
+      `ROUND ${String(n).padStart(2, "0")} · ${title.toUpperCase()} · BOARD + VOICE`,
+    noProblem: "The interviewer is about to describe the problem.",
+    agreed: "Requirements you agreed with the interviewer:",
+    loading: "Loading the whiteboard…",
+    selectHint: "Select shapes to explain one region, or explain the whole board.",
+    selected: (names: string[]) => `Region selected: ${names.join(", ")}`,
+    checkpointRegion: "Checkpoint: explain this region",
+    checkpointAll: "Checkpoint: explain the board",
+    explainNow: (names: string[]) =>
+      `Checkpoint on ${names.length ? names.join(", ") : "the whole board"}: hold Space and explain it.`,
+    hold: "Hold Space to talk (Ctrl+Space while typing a label)",
+    regionLabel: (names: string[] | null) =>
+      `CHECKPOINT · ${names?.length ? names.join(", ").toUpperCase() : "WHOLE BOARD"}`,
+    seesTitle: "WHAT THE INTERVIEWER SEES",
+    sees: "At each checkpoint: a picture of the region and the board as text (boxes, labels, connections, notes). Moving shapes around is not a change.",
+    endConfirm:
+      "Submit your board and end this round now? The interviewer will review the design as it is and decide the verdict.",
+  },
   round: {
     header: (n: number, title: string) =>
       `ROUND ${String(n).padStart(2, "0")} · ${title.toUpperCase()} · VOICE`,

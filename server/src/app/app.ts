@@ -171,11 +171,34 @@ export class App {
         active.run.updateCode(message.code, message.language, message.autocomplete);
         return;
       }
+      case "board_update": {
+        const active = rounds.current();
+        if (!active) throw new KobayashiError("no round is running");
+        active.run.updateBoard(message.scene, message.image);
+        return;
+      }
+      case "board_checkpoint": {
+        const active = rounds.current();
+        if (!active) throw new KobayashiError("no round is running");
+        active.run.boardCheckpoint(
+          {
+            text: message.text,
+            source: "speech",
+            alternatives: message.alternatives,
+            speakingMs: message.speakingMs,
+          },
+          message.scene,
+          message.selection,
+          message.image,
+        );
+        this.publish();
+        return;
+      }
       case "talk": {
         const active = rounds.current();
         if (!active) throw new KobayashiError("no round is running");
         active.run.setTalking(message.talking);
-        if (active.run.codingState()) this.publish();
+        if (active.run.codingState() || active.run.boardState()) this.publish();
         return;
       }
       case "checkpoint": {
@@ -288,6 +311,7 @@ export class App {
       vocabulary: planned.vocabulary ?? [],
       transcript,
       coding: active.run.codingState(),
+      board: active.run.boardState(),
     };
   }
 
@@ -335,6 +359,20 @@ function toTranscript(event: StoredEvent): TranscriptEntry[] {
         text: event.text,
         elapsedMs: event.elapsedMs,
         checkpoint: selection ?? null,
+        ...(typeof event.speakingMs === "number" && event.speakingMs
+          ? { speakingMs: event.speakingMs }
+          : {}),
+      },
+    ];
+  }
+  if (event.type === "board_checkpoint" && typeof event.text === "string") {
+    const region = Array.isArray(event.region) ? event.region.map(String) : null;
+    return [
+      {
+        speaker: "candidate",
+        text: event.text,
+        elapsedMs: event.elapsedMs,
+        region,
         ...(typeof event.speakingMs === "number" && event.speakingMs
           ? { speakingMs: event.speakingMs }
           : {}),

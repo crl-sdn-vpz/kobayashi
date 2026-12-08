@@ -1,11 +1,14 @@
 import type {
   Alternative,
+  BoardElement,
+  BoardState,
   CodeLanguage,
   CodingState,
   LineRange,
   Problem,
   SayKind,
 } from "@kobayashi/protocol";
+import { describeBoard, regionLabels } from "./board.ts";
 import type { Clock } from "./clock.ts";
 import { lineDiff } from "./line-diff.ts";
 import { WaitQueue } from "./wait-queue.ts";
@@ -41,7 +44,33 @@ export type RoundEventInput =
   | { type: "nudge_due"; sinceCheckpointMs: number }
   | { type: "quiet"; quietMs: number }
   | { type: "autocomplete"; on: boolean }
-  | { type: "final_code"; code: string; language: CodeLanguage; autocomplete: boolean };
+  | { type: "final_code"; code: string; language: CodeLanguage; autocomplete: boolean }
+  | ({
+      type: "board_checkpoint";
+      board: string;
+      region: string[] | null;
+      scene: BoardElement[];
+    } & Answer)
+  | { type: "final_board"; board: string; scene: BoardElement[] };
+
+/** Whiteboard rounds: what the model gets with a checkpoint, a nudge or a quiet report. */
+export interface BoardView {
+  /** The whole board as text: boxes, connections, notes. */
+  board: string;
+  /** Line diff of that text since the last checkpoint; empty if nothing changed. */
+  diffSinceCheckpoint: string;
+  elements: number;
+}
+
+/** Whiteboard rounds: the board when the round ends, for the final review. */
+export interface FinalBoard {
+  board: string;
+  diffSinceCheckpoint: string;
+  /** PNG of the whole board, base64; the listen tool sends it as an image. */
+  image?: string;
+}
+
+export type WorkView = CodeView | BoardView;
 
 /** Coding rounds: what the model gets with a checkpoint or a nudge. */
 export interface CodeView {
@@ -64,7 +93,12 @@ export interface FinalCode {
 /** What `listen` returns to the model during a round. */
 export type RoundListenResult =
   | ({ type: "answer"; remainingSeconds: number } & Answer)
-  | { type: "ended_by_user"; remainingSeconds: number; finalCode?: FinalCode }
+  | {
+      type: "ended_by_user";
+      remainingSeconds: number;
+      finalCode?: FinalCode;
+      finalBoard?: FinalBoard;
+    }
   | { type: "no_start"; afterMs: number; remainingSeconds: number }
   | ({
       type: "checkpoint";
@@ -72,9 +106,17 @@ export type RoundListenResult =
       selection: (LineRange & { code: string }) | null;
     } & Answer &
       CodeView)
-  | ({ type: "nudge_due"; minutesSinceCheckpoint: number; remainingSeconds: number } & CodeView)
-  | ({ type: "quiet"; quietMinutes: number; remainingSeconds: number } & CodeView)
-  | { type: "time_up"; remainingSeconds: 0; finalCode?: FinalCode };
+  | ({ type: "checkpoint"; remainingSeconds: number } & BoardCheckpoint)
+  | ({ type: "nudge_due"; minutesSinceCheckpoint: number; remainingSeconds: number } & WorkView)
+  | ({ type: "quiet"; quietMinutes: number; remainingSeconds: number } & WorkView)
+  | { type: "time_up"; remainingSeconds: 0; finalCode?: FinalCode; finalBoard?: FinalBoard };
+
+/** A whiteboard checkpoint: the region's shapes as text, and a PNG of the region if the page sent one. */
+type BoardCheckpoint = {
+  selection: { region: string[]; elements: string } | null;
+  image?: string;
+} & Answer &
+  BoardView;
 
 type Arrival =
   | ({ type: "answer" } & Answer)
@@ -84,27 +126,41 @@ type Arrival =
       type: "checkpoint";
       selection: (LineRange & { code: string }) | null;
     } & Answer &
-      CodeView);
+      CodeView)
+  | ({ type: "checkpoint" } & BoardCheckpoint);
+
+/** A coding or whiteboard round's problem and timers. */
+export interface WorkOptions {
+  problem: Problem;
+  /** How long without a checkpoint before `nudge_due`. */
+  nudgeAfterMs: number;
+  /** How long without anyone speaking (typing or drawing does not count) before `quiet`. */
+  quietAfterMs: number;
+}
 
 export interface RoundRunOptions {
   clock: Clock;
   durationMs: number;
   /** Appends one event to the round's log; called synchronously, in order. */
   log: (event: RoundEventInput, elapsedMs: number) => void;
-  /**
-   * Coding rounds: the problem; how long without a checkpoint before `nudge_due`; how long
-   * without anyone speaking (typing does not count) before `quiet`.
-   */
-  coding?: { problem: Problem; nudgeAfterMs: number; quietAfterMs: number };
+  coding?: WorkOptions;
+  whiteboard?: WorkOptions;
 }
 
-interface CodingRun {
+/** The shared pad of a coding round (code) or a whiteboard round (board). */
+interface Workspace {
+  kind: "code" | "board";
   problem: Problem;
   nudgeAfterMs: number;
   code: string;
   language: CodeLanguage;
   /** The code at the last checkpoint: diffs are taken against it. */
   checkpointCode: string;
+  scene: BoardElement[];
+  /** The latest PNG of the whole board the page sent. */
+  image: string | null;
+  /** The board's description at the last checkpoint. */
+  checkpointBoard: string;
   checkpoints: number;
   /** When the last checkpoint (or the start) happened: the nudge counts from here. */
   checkpointAt: number;
@@ -129,23 +185,28 @@ export class RoundRun {
   #endRequestedAt: number | null = null;
   #endDelivered = false;
   #finalLogged = false;
-  readonly #coding: CodingRun | null;
+  readonly #work: Workspace | null;
 
   constructor(opts: RoundRunOptions, roundType: string, minutes: number) {
     this.#opts = opts;
     this.#startedAt = opts.clock.now();
     this.#arrivals = new WaitQueue(opts.clock);
     this.#log({ type: "round_started", roundType, minutes });
-    this.#coding = null;
-    if (opts.coding) {
-      const { problem, nudgeAfterMs, quietAfterMs } = opts.coding;
+    this.#work = null;
+    const work = opts.coding ?? opts.whiteboard;
+    if (work) {
+      const { problem, nudgeAfterMs, quietAfterMs } = work;
       const code = problem.starterCode ?? "";
-      this.#coding = {
+      this.#work = {
+        kind: opts.coding ? "code" : "board",
         problem,
         nudgeAfterMs,
         code,
-        language: problem.language,
+        language: problem.language ?? "python",
         checkpointCode: code,
+        scene: [],
+        image: null,
+        checkpointBoard: describeBoard([]),
         checkpoints: 0,
         checkpointAt: this.#startedAt,
         nudgedAt: this.#startedAt,
@@ -206,8 +267,8 @@ export class RoundRun {
 
   /** Coding rounds: what the page shows for the editor. */
   codingState(): CodingState | null {
-    const c = this.#coding;
-    if (!c) return null;
+    const c = this.#work;
+    if (c?.kind !== "code") return null;
     return {
       problem: c.problem,
       code: c.code,
@@ -221,17 +282,40 @@ export class RoundRun {
     };
   }
 
+  /** Whiteboard rounds: what the page shows for the board. */
+  boardState(): BoardState | null {
+    const c = this.#work;
+    if (c?.kind !== "board") return null;
+    return {
+      problem: c.problem,
+      scene: c.scene,
+      checkpoints: c.checkpoints,
+      sinceCheckpointMs: Math.round(this.#opts.clock.now() - c.checkpointAt),
+      nudgeAfterMs: c.nudgeAfterMs,
+      quietMs: c.talking ? 0 : Math.round(this.#opts.clock.now() - c.spokeAt),
+      quietAfterMs: c.quietAfterMs,
+    };
+  }
+
+  /** Whiteboard rounds: the board now, as text and the latest image, for `artifact_get`. */
+  boardArtifact(): { board: string; elements: number; image: string | null } | null {
+    const c = this.#work;
+    if (c?.kind !== "board") return null;
+    return { board: describeBoard(c.scene), elements: liveCount(c.scene), image: c.image };
+  }
+
   /** Coding rounds: the whole file now, numbered, for `artifact_get`. */
   codeArtifact(): { language: CodeLanguage; code: string; totalLines: number } | null {
-    const c = this.#coding;
-    if (!c) return null;
+    const c = this.#work;
+    if (c?.kind !== "code") return null;
     const lines = c.code === "" ? [] : c.code.split("\n");
     return { language: c.language, code: numbered(lines, 1), totalLines: lines.length };
   }
 
   /** The interviewer changed or extended the problem (a new requirement, part 2). */
   setProblem(problem: Problem): void {
-    const c = this.#requireCoding();
+    const c = this.#work;
+    if (!c) throw new Error("this round has no problem: it is not a coding or whiteboard round");
     c.problem = problem;
     this.#log({ type: "problem_set", problem });
   }
@@ -239,15 +323,55 @@ export class RoundRun {
   /** The editor's latest content. Kept in memory; the log gets it at checkpoints and the end. */
   updateCode(code: string, language: CodeLanguage, autocomplete: boolean): void {
     if (this.isEnding()) return;
-    const c = this.#requireCoding();
+    const c = this.#requireWork("code");
     c.code = code;
     c.language = language;
     this.#setAutocomplete(autocomplete);
   }
 
+  /** The board's latest scene and, now and then, a PNG of it. */
+  updateBoard(scene: BoardElement[], image: string | null): void {
+    if (this.isEnding()) return;
+    const c = this.#requireWork("board");
+    c.scene = scene;
+    if (image) c.image = image;
+  }
+
+  /** The candidate explains a region of the board (or all of it, with no selection). */
+  boardCheckpoint(
+    answer: Answer,
+    scene: BoardElement[],
+    selected: string[],
+    image: string | null,
+  ): void {
+    const c = this.#requireWork("board");
+    this.#spoke();
+    const ids = new Set(selected);
+    const region = selected.length ? regionLabels(scene, ids) : null;
+    const board = describeBoard(scene);
+    if (this.isEnding()) {
+      this.#log({ type: "board_checkpoint", ...answer, board, region, scene });
+      return;
+    }
+    c.scene = scene;
+    const view = this.#boardView();
+    c.checkpointBoard = board;
+    c.checkpoints += 1;
+    c.checkpointAt = this.#opts.clock.now();
+    c.nudgedAt = c.checkpointAt;
+    this.#log({ type: "board_checkpoint", ...answer, board, region, scene });
+    this.#arrivals.push({
+      type: "checkpoint",
+      ...answer,
+      ...view,
+      selection: region ? { region, elements: describeBoard(scene, ids) } : null,
+      ...(image ? { image } : {}),
+    });
+  }
+
   /** The candidate pressed or released the talk key: talking is never quiet. */
   setTalking(talking: boolean): void {
-    const c = this.#coding;
+    const c = this.#work;
     if (!c || this.isEnding()) return;
     c.talking = talking;
     this.#spoke();
@@ -261,7 +385,7 @@ export class RoundRun {
     selection: LineRange | null,
     autocomplete: boolean,
   ): void {
-    const c = this.#requireCoding();
+    const c = this.#requireWork("code");
     this.#spoke();
     this.#setAutocomplete(autocomplete);
     if (this.isEnding()) {
@@ -314,7 +438,7 @@ export class RoundRun {
       const arrival = await this.#arrivals.next(
         signal,
         this.#endRequestedAt === null
-          ? Math.max(0, Math.min(this.remainingMs(), this.#untilCodingEvent()))
+          ? Math.max(0, Math.min(this.remainingMs(), this.#untilWorkEvent()))
           : 0,
       );
       if (arrival?.type === "ended_by_user") {
@@ -335,7 +459,7 @@ export class RoundRun {
         };
       }
       if (this.isTimeUp()) break;
-      const c = this.#coding;
+      const c = this.#work;
       if (!c) continue;
       const now = this.#opts.clock.now();
       if (now >= c.nudgedAt + c.nudgeAfterMs) {
@@ -346,7 +470,7 @@ export class RoundRun {
           type: "nudge_due",
           minutesSinceCheckpoint: Math.round(sinceCheckpointMs / 60_000),
           remainingSeconds: this.remainingSeconds(),
-          ...this.#codeView(),
+          ...this.#view(),
         };
       }
       if (!c.talking && now >= c.spokeAt + c.quietAfterMs) {
@@ -357,7 +481,7 @@ export class RoundRun {
           type: "quiet",
           quietMinutes: Math.round(quietMs / 60_000),
           remainingSeconds: this.remainingSeconds(),
-          ...this.#codeView(),
+          ...this.#view(),
         };
       }
       // Woken early (the candidate started talking moved the quiet deadline): wait again.
@@ -367,8 +491,8 @@ export class RoundRun {
   }
 
   /** Coding rounds: time until the next nudge or quiet report; Infinity otherwise. */
-  #untilCodingEvent(): number {
-    const c = this.#coding;
+  #untilWorkEvent(): number {
+    const c = this.#work;
     if (!c) return Number.POSITIVE_INFINITY;
     const now = this.#opts.clock.now();
     const nudge = c.nudgedAt + c.nudgeAfterMs - now;
@@ -377,23 +501,37 @@ export class RoundRun {
   }
 
   #spoke(): void {
-    if (this.#coding) this.#coding.spokeAt = this.#opts.clock.now();
+    if (this.#work) this.#work.spokeAt = this.#opts.clock.now();
   }
 
   #setAutocomplete(on: boolean): void {
-    const c = this.#requireCoding();
+    const c = this.#requireWork("code");
     if (c.autocomplete === on) return;
     c.autocomplete = on;
     this.#log({ type: "autocomplete", on });
   }
 
-  #requireCoding(): CodingRun {
-    if (!this.#coding) throw new Error("this is not a coding round");
-    return this.#coding;
+  #requireWork(kind: Workspace["kind"]): Workspace {
+    if (this.#work?.kind !== kind)
+      throw new Error(`this is not a ${kind === "code" ? "coding" : "whiteboard"} round`);
+    return this.#work;
+  }
+
+  #view(): WorkView {
+    return this.#work?.kind === "board" ? this.#boardView() : this.#codeView();
+  }
+
+  #boardView(): BoardView {
+    const c = this.#requireWork("board");
+    return {
+      board: describeBoard(c.scene),
+      diffSinceCheckpoint: lineDiff(c.checkpointBoard, describeBoard(c.scene)),
+      elements: liveCount(c.scene),
+    };
   }
 
   #codeView(): CodeView {
-    const c = this.#requireCoding();
+    const c = this.#requireWork("code");
     return {
       language: c.language,
       diffSinceCheckpoint: lineDiff(c.checkpointCode, c.code),
@@ -403,9 +541,23 @@ export class RoundRun {
   }
 
   /** Coding rounds: the final code, logged once, for the model's final review. */
-  #final(): { finalCode?: FinalCode } {
-    const c = this.#coding;
+  #final(): { finalCode?: FinalCode; finalBoard?: FinalBoard } {
+    const c = this.#work;
     if (!c) return {};
+    if (c.kind === "board") {
+      const board = describeBoard(c.scene);
+      if (!this.#finalLogged) {
+        this.#finalLogged = true;
+        this.#log({ type: "final_board", board, scene: c.scene });
+      }
+      return {
+        finalBoard: {
+          board,
+          diffSinceCheckpoint: lineDiff(c.checkpointBoard, board),
+          ...(c.image ? { image: c.image } : {}),
+        },
+      };
+    }
     if (!this.#finalLogged) {
       this.#finalLogged = true;
       this.#log({
@@ -447,3 +599,5 @@ function numbered(lines: string[], first: number): string {
   const width = String(first + lines.length - 1).length;
   return lines.map((line, i) => `${String(first + i).padStart(width)}| ${line}`).join("\n");
 }
+
+const liveCount = (scene: BoardElement[]) => scene.filter((e) => !e.isDeleted).length;

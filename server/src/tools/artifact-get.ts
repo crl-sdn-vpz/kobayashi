@@ -10,15 +10,18 @@ export function registerArtifactGet(server: McpServer, { rounds }: ToolDeps): vo
     {
       title: "Read the code",
       description:
-        "Coding rounds: the candidate's whole file as it is now, with line numbers. Checkpoints and nudges already carry the diff; call this only when you need the full picture.",
+        "Coding rounds: the candidate's whole file as it is now, with line numbers. Whiteboard rounds: the board as text and an image of it. Checkpoints and nudges already carry the diff; call this only when you need the full picture.",
       inputSchema: z.object({ sessionId: sessionIdSchema }),
     },
     ({ sessionId }) =>
       respond(() => {
         const { run } = rounds.get(sessionId);
-        const artifact = run.codeArtifact();
-        if (!artifact) throw new KobayashiError("this round has no code: it is not a coding round");
-        return { ...artifact, remainingSeconds: run.remainingSeconds() };
+        const code = run.codeArtifact();
+        if (code) return { ...code, remainingSeconds: run.remainingSeconds() };
+        const board = run.boardArtifact();
+        if (!board) throw new KobayashiError("this round has no code or board");
+        const { image, ...rest } = board;
+        return { ...rest, ...(image ? { image } : {}), remainingSeconds: run.remainingSeconds() };
       }),
   );
 }

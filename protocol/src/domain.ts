@@ -16,7 +16,7 @@ export const ROUND_TYPES = [
 ] as const;
 export type RoundType = (typeof ROUND_TYPES)[number];
 /** Round types the simulator can run today: each needs a playbook in skills/kobayashi/rounds/. */
-export const RUNNABLE_ROUND_TYPES: readonly RoundType[] = ["questionnaire", "coding"];
+export const RUNNABLE_ROUND_TYPES: readonly RoundType[] = ["questionnaire", "coding", "whiteboard"];
 
 /** Languages the coding round's editor highlights (Monaco language ids). */
 export const CODE_LANGUAGES = [
@@ -56,7 +56,8 @@ export const problemSchema = z.object({
     .describe("Short bullet points: inputs, outputs, constraints"),
   language: z
     .enum(CODE_LANGUAGES)
-    .describe("Starting language; the candidate can switch in the editor"),
+    .optional()
+    .describe("Coding rounds (required there): starting language; the candidate can switch"),
   starterCode: z
     .string()
     .max(20_000)
@@ -64,6 +65,34 @@ export const problemSchema = z.object({
     .describe("Signature or skeleton to start from; omit for an empty editor"),
 });
 export type Problem = z.infer<typeof problemSchema>;
+
+/**
+ * One Excalidraw element, with the fields Kobayashi reads; the rest is kept as is, so the page can
+ * restore the scene.
+ */
+export const boardElementSchema = z
+  .object({
+    id: z.string().max(100),
+    type: z.string().max(40),
+    x: z.number(),
+    y: z.number(),
+    width: z.number(),
+    height: z.number(),
+    isDeleted: z.boolean().optional(),
+    text: z.string().max(5000).optional(),
+    containerId: z.string().nullable().optional(),
+    startBinding: z.object({ elementId: z.string() }).loose().nullable().optional(),
+    endBinding: z.object({ elementId: z.string() }).loose().nullable().optional(),
+  })
+  .loose();
+export type BoardElement = z.infer<typeof boardElementSchema>;
+export const boardSceneSchema = z.array(boardElementSchema).max(5000);
+
+/** A PNG of the board or a region, base64 without the data: prefix. */
+export const boardImageSchema = z
+  .string()
+  .max(4_000_000)
+  .regex(/^[A-Za-z0-9+/=]*$/);
 
 /** Lines the candidate selected for a checkpoint, 1-based and inclusive. */
 export const lineRangeSchema = z

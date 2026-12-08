@@ -200,7 +200,7 @@ describe("RoundRun", () => {
       first.diffSinceCheckpoint,
       "@@ -1,2 +1,3 @@\n def allow(client, now):\n-    pass\n+    q = hits[client]\n+    return True",
     );
-    assert.equal(first.totalLines, 3);
+    assert.ok("totalLines" in first && first.totalLines === 3);
 
     run.updateCode(`${v1}\n# done`, "python", false);
     run.checkpoint(typed("That's all."), `${v1}\n# done`, "python", null, false);
@@ -267,7 +267,12 @@ describe("RoundRun", () => {
     run.updateCode("x = 1", "python", false);
     await clock.advance(MINUTE);
     const quiet = await result;
-    assert.ok(quiet.type === "quiet" && quiet.quietMinutes === 2 && quiet.totalLines === 1);
+    assert.ok(
+      quiet.type === "quiet" &&
+        quiet.quietMinutes === 2 &&
+        "totalLines" in quiet &&
+        quiet.totalLines === 1,
+    );
 
     // Holding the talk key is not quiet, however long it lasts; the clock restarts on release.
     result = run.listen(signal);
@@ -287,8 +292,87 @@ describe("RoundRun", () => {
     run.updateCode("x", "typescript", true);
     run.checkpoint(typed("Done."), "x", "typescript", null, true);
     const cp = await run.listen(new AbortController().signal);
-    assert.ok(cp.type === "checkpoint" && cp.autocomplete);
+    assert.ok(cp.type === "checkpoint" && "autocomplete" in cp && cp.autocomplete);
     assert.equal(run.codingState()?.autocomplete, true);
     assert.deepEqual(types().slice(2), ["autocomplete", "checkpoint"]);
+  });
+
+  it("whiteboard: checkpoints a region with its image, diffs the board text, ends with the board", async () => {
+    const clock = new FakeClock();
+    const events: RoundEventInput[] = [];
+    const run = new RoundRun(
+      {
+        clock,
+        durationMs: 60 * MINUTE,
+        log: (event) => events.push(event),
+        whiteboard: {
+          problem: { title: "URL shortener", statement: "Design it.", requirements: [] },
+          nudgeAfterMs: 10 * MINUTE,
+          quietAfterMs: 60 * MINUTE,
+        },
+      },
+      "whiteboard",
+      60,
+    );
+    const label = (id: string, of: string, text: string) => ({
+      id,
+      type: "text",
+      x: 0,
+      y: 0,
+      width: 10,
+      height: 10,
+      text,
+      containerId: of,
+    });
+    const scene = [
+      { id: "api", type: "rectangle", x: 0, y: 0, width: 100, height: 50 },
+      label("t1", "api", "API"),
+      { id: "kv", type: "rectangle", x: 300, y: 0, width: 100, height: 50 },
+      label("t2", "kv", "Key-value store"),
+      {
+        id: "a",
+        type: "arrow",
+        x: 0,
+        y: 0,
+        width: 1,
+        height: 1,
+        startBinding: { elementId: "api" },
+        endBinding: { elementId: "kv" },
+      },
+    ];
+    run.updateBoard(scene.slice(0, 2), "QUJD");
+    assert.equal(run.boardState()?.scene.length, 2);
+    run.boardCheckpoint(typed("Reads go to the store."), scene, ["kv"], "UE5H");
+    const cp = await run.listen(new AbortController().signal);
+    assert.ok(cp.type === "checkpoint" && "board" in cp);
+    assert.deepEqual(cp.selection?.region, ["Key-value store"]);
+    assert.equal(cp.image, "UE5H");
+    assert.match(cp.diffSinceCheckpoint, /\+- "API" → "Key-value store"/);
+
+    run.updateBoard(
+      [...scene, { id: "c", type: "ellipse", x: 0, y: 200, width: 50, height: 50 }],
+      null,
+    );
+    run.endByUser();
+    const ended = await run.listen(new AbortController().signal);
+    assert.ok(ended.type === "ended_by_user" && ended.finalBoard);
+    assert.equal(ended.finalBoard.image, "QUJD");
+    assert.equal(
+      ended.finalBoard.diffSinceCheckpoint,
+      [
+        "@@ -1,5 +1,6 @@",
+        "-Boxes (2):",
+        "+Boxes (3):",
+        ' - "API" (rectangle)',
+        ' - "Key-value store" (rectangle)',
+        "+- (unlabelled ellipse) (ellipse)",
+        " Connections (1):",
+        ' - "API" → "Key-value store"',
+      ].join("\n"),
+    );
+    assert.deepEqual(
+      events.map((e) => e.type),
+      ["round_started", "problem_set", "board_checkpoint", "ended_by_user", "final_board"],
+    );
   });
 });

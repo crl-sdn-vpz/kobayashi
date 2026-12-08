@@ -34,10 +34,13 @@ export function checkVerdict(
   // What the candidate said (answers and checkpoint explanations) and, in coding rounds, wrote.
   const answers = events
     .flatMap((e) => {
-      if ((e.type === "answer" || e.type === "checkpoint") && typeof e.text === "string") {
-        return typeof e.code === "string" ? [e.text, e.code] : [e.text];
+      const said = typeof e.text === "string" ? e.text : null;
+      const work =
+        typeof e.code === "string" ? e.code : typeof e.board === "string" ? e.board : null;
+      if (e.type === "answer" || e.type === "checkpoint" || e.type === "board_checkpoint") {
+        return [said, work].filter((x): x is string => x !== null);
       }
-      return e.type === "final_code" && typeof e.code === "string" ? [e.code] : [];
+      return (e.type === "final_code" || e.type === "final_board") && work !== null ? [work] : [];
     })
     .map((text) => normalize(text));
 
