@@ -10,12 +10,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { challengeExample, readChallenge, writeChallenge } from "../challenge/folder.ts";
-import { KobayashiError } from "../errors.ts";
 import {
   type Briefing,
-  type Challenge,
   briefingSchema,
+  type Challenge,
   type Plan,
   type Prep,
   planSchema,
@@ -24,11 +22,14 @@ import {
   RESOURCE_MAX_BYTES,
   SESSION_ID,
   type Session,
+  WARMUP_MAX_MINUTES,
   type StoredEvent,
   sessionSchema,
   storedEventSchema,
   type VerdictFile,
 } from "@kobayashi/protocol";
+import { challengeExample, readChallenge, writeChallenge } from "../challenge/folder.ts";
+import { KobayashiError } from "../errors.ts";
 
 export type RoundState = "not_started" | "started" | "done";
 
@@ -68,6 +69,7 @@ export class SessionStore {
       status: "briefed",
       copiedFrom,
       repeatQuestions: false,
+      archived: false,
     };
     const dir = this.#dir(id);
     mkdirSync(join(dir, "resources"), { recursive: true });
@@ -107,6 +109,10 @@ export class SessionStore {
 
   setStatus(id: string, status: Session["status"]): void {
     writeJson(join(this.#dir(id), "session.json"), { ...this.session(id), status });
+  }
+
+  setArchived(id: string, archived: boolean): void {
+    writeJson(join(this.#dir(id), "session.json"), { ...this.session(id), archived });
   }
 
   /**
@@ -394,6 +400,8 @@ function renderBriefing(b: Briefing): string {
     `SENIORITY: ${b.seniority}`,
     `COMPANY: ${b.company ?? "none"}`,
   ];
+  if (b.warmup)
+    parts.push(`FORMAT: quick warm-up, one round of at most ${WARMUP_MAX_MINUTES} minutes`);
   if (b.jobDescription) parts.push("", "## Job description", "", b.jobDescription.trim());
   if (b.topics?.length) parts.push("", "## Topics", "", ...b.topics.map((t) => `- ${t}`));
   if (b.knownQuestions?.length)

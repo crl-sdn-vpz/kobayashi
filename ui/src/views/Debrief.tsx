@@ -1,6 +1,7 @@
 import { type ClientMessage, type CurrentSession, RUNNABLE_ROUND_TYPES } from "@kobayashi/protocol";
 import { clock, seconds } from "../format.ts";
 import { IntegrityCard } from "../components/IntegrityCard.tsx";
+import { Kobi } from "../components/Kobi.tsx";
 import { strings } from "../strings.ts";
 import { StartingBanner } from "./Plan.tsx";
 
@@ -12,10 +13,9 @@ interface DebriefProps {
   send: (message: ClientMessage) => void;
   onBack: () => void;
   startWith: (round: number, message: ClientMessage) => void;
-  micFor: number | null;
 }
 
-export function DebriefView({ current, round, send, onBack, startWith, micFor }: DebriefProps) {
+export function DebriefView({ current, round, send, onBack, startWith }: DebriefProps) {
   const verdict = current.rounds[round - 1]?.verdict;
   const integrity = current.rounds[round - 1]?.integrity ?? null;
   if (!verdict) return null;
@@ -30,13 +30,18 @@ export function DebriefView({ current, round, send, onBack, startWith, micFor }:
       (r, i) => current.rounds[i]?.state !== "done" && RUNNABLE_ROUND_TYPES.includes(r.type),
     ) ?? -1;
   const next = nextIndex >= 0 ? plan?.rounds[nextIndex] : undefined;
-  const busy = micFor !== null || current.startingRound !== null || current.active !== null;
+  const busy = current.startingRound !== null || current.active !== null;
 
   return (
     <main className="page">
       <section>
         <span className="label primary">{s.header(round, verdict.title)}</span>
-        <p className={pass ? "verdict pass" : "verdict rejected"}>{verdict.verdict}</p>
+        <div className="verdict-row">
+          <p className={pass ? "verdict pass" : "verdict rejected"}>
+            {strings.verdict[verdict.verdict]}
+          </p>
+          <Kobi mood={pass ? "happy" : "sad"} size={130} />
+        </div>
         <p className="lead">{verdict.summary}</p>
         <div className="stats">
           <div className="stat">
@@ -106,7 +111,7 @@ export function DebriefView({ current, round, send, onBack, startWith, micFor }:
             send={send}
           />
         )}
-        <StartingBanner micFor={micFor} starting={current.startingRound} />
+        <StartingBanner starting={current.startingRound} />
         {next && !busy && (
           <button
             type="button"

@@ -41,6 +41,10 @@ Option 1.
 - "By AI" presets ship only after a person reads them; the page says "by AI, checked".
 - Counts such as "412 runs" in the design mockups are dropped: they would need telemetry.
 
+Built in M6.5 (2026-12-08) without bundled problems: every preset's coding round gets a problem
+Claude writes, as in any plan. Bundling stays possible later. Choosing a preset starts the session
+from a preview (company and pace), not from the full brief.
+
 ## Consequences
 
 - New: `presets/` with three or four first presets, a preset schema in `protocol`, a
@@ -48,3 +52,6 @@ Option 1.
 - The plan file records `preset` (id and version) so retries and the debrief know where the
   questions came from.
 - Contributions of presets go through pull requests, so authorship is reviewed like code.
+- Later (v2, KICKOFF "Later"): a template and skill to write presets, importing your own in the
+  page, and a market to share them. A market is the first thing here that would fetch content at
+  runtime, so it needs its own decision.

@@ -127,6 +127,9 @@ export type Pace = (typeof PACES)[number];
 /** Realistic pace: seconds the candidate has, after a question is spoken, to start answering. */
 export const ANSWER_WINDOW_MS = 5_000;
 
+/** A quick warm-up is one round of at most this many minutes. */
+export const WARMUP_MAX_MINUTES = 15;
+
 export const briefingSchema = z
   .object({
     role: z.string().trim().min(1).describe("Role title, e.g. 'Backend Engineer'"),
@@ -149,6 +152,12 @@ export const briefingSchema = z
       .array(linkSchema)
       .optional()
       .describe("Study material or reference links the user gave"),
+    warmup: z
+      .boolean()
+      .optional()
+      .describe(
+        `Quick warm-up: plan exactly one round of at most ${WARMUP_MAX_MINUTES} minutes on the topics, with no company research`,
+      ),
   })
   .refine((b) => b.jobDescription !== undefined || (b.topics?.length ?? 0) > 0, {
     message: "give a job description or at least one topic",
@@ -167,6 +176,8 @@ export const sessionSchema = z.object({
   copiedFrom: sessionIdSchema.nullable(),
   /** A practice copy that asks the same main questions as the session it was copied from. */
   repeatQuestions: z.boolean().default(false),
+  /** Hidden from the home page's list until the user restores it. */
+  archived: z.boolean().default(false),
 });
 export type Session = z.infer<typeof sessionSchema>;
 
@@ -177,6 +188,16 @@ export const signalSchema = z.object({
     .describe("Short kebab-case id, unique within the round"),
   description: z.string().min(1).describe("Observable behaviour the interviewer looks for"),
   mustHave: z.boolean().describe("true: unmet means REJECTED at this seniority"),
+});
+
+export const scriptQuestionSchema = z.object({
+  question: z.string().trim().min(1).describe("A main question, said as written"),
+  notes: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe("What a good answer covers: for the interviewer only, never said or shown"),
 });
 
 export const plannedRoundSchema = z
@@ -198,6 +219,14 @@ export const plannedRoundSchema = z
       .max(50)
       .optional()
       .describe("Technical terms the candidate is likely to say; biases speech recognition"),
+    script: z
+      .array(scriptQuestionSchema)
+      .min(1)
+      .max(20)
+      .optional()
+      .describe(
+        "Preset rounds: the main questions, asked in order as written; follow-ups are free, other main questions are not (docs/adr/0005)",
+      ),
   })
   .refine((r) => r.signals.some((s) => s.mustHave), {
     message: "each round needs at least one must-have signal",
@@ -222,8 +251,29 @@ export const planSchema = z.object({
     .optional()
     .describe("One or two sentences on what the plan is built from"),
   rounds: z.array(plannedRoundSchema).min(1),
+  /** Set when the plan came from a preset (docs/adr/0005). */
+  preset: z.object({ id: z.string(), version: z.number().int().min(1) }).optional(),
 });
 export type Plan = z.infer<typeof planSchema>;
+
+/** A loop someone designed ahead: a folder in presets/ (docs/adr/0005). */
+export const presetSchema = z.object({
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/, "kebab-case id"),
+  version: z.number().int().min(1),
+  title: z.string().min(1),
+  summary: z.string().min(1),
+  author: z.object({
+    kind: z.enum(["human", "ai"]),
+    name: z.string().min(1),
+    /** When a person last read it through; null: not checked yet. */
+    checked: z.iso.date().nullable(),
+  }),
+  tags: z.array(z.string().min(1)).default([]),
+  role: z.string().min(1),
+  seniority: z.string().min(1),
+  rounds: z.array(plannedRoundSchema).min(1),
+});
+export type Preset = z.infer<typeof presetSchema>;
 
 export const evidenceSchema = z.object({
   quote: z

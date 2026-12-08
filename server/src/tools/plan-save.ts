@@ -1,8 +1,23 @@
-import { PLAN_SOURCES, plannedRoundSchema, sessionIdSchema } from "@kobayashi/protocol";
+import {
+  type Briefing,
+  PLAN_SOURCES,
+  type PlannedRound,
+  plannedRoundSchema,
+  sessionIdSchema,
+  WARMUP_MAX_MINUTES,
+} from "@kobayashi/protocol";
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import { KobayashiError } from "../errors.ts";
 import { respond, type ToolDeps } from "./context.ts";
+
+/** Why a plan does not fit a quick warm-up briefing, or null when it fits (or is no warm-up). */
+export function warmupProblem(briefing: Briefing | null, rounds: PlannedRound[]): string | null {
+  if (!briefing?.warmup) return null;
+  if (rounds.length !== 1 || (rounds[0]?.minutes ?? 0) > WARMUP_MAX_MINUTES)
+    return `this session is a quick warm-up: plan exactly one round of at most ${WARMUP_MAX_MINUTES} minutes`;
+  return null;
+}
 
 export function registerPlanSave(server: McpServer, { store, app, challenges }: ToolDeps): void {
   server.registerTool(
@@ -26,6 +41,8 @@ export function registerPlanSave(server: McpServer, { store, app, challenges }: 
     },
     ({ sessionId, ...plan }) =>
       respond(() => {
+        const warmup = warmupProblem(store.briefing(sessionId), plan.rounds);
+        if (warmup) throw new KobayashiError(warmup);
         plan.rounds.forEach((r, i) => {
           const missing = r.stack && challenges.stackMissing(r.stack);
           if (missing)

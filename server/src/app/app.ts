@@ -3,6 +3,7 @@ import {
   type AppState,
   type ClientMessage,
   type CurrentSession,
+  type Preset,
   RUNNABLE_ROUND_TYPES,
   type ServerMessage,
   type StoredEvent,
@@ -11,9 +12,10 @@ import {
 } from "@kobayashi/protocol";
 import type { Challenges } from "../challenge/challenges.ts";
 import type { ActiveRound, ActiveRounds } from "../engine/active-rounds.ts";
-import { integrityReport } from "../engine/integrity.ts";
 import type { Inbox } from "../engine/inbox.ts";
+import { integrityReport } from "../engine/integrity.ts";
 import { KobayashiError } from "../errors.ts";
+import { presetSummary } from "../presets.ts";
 import type { SessionStore } from "../store/session-store.ts";
 
 /** Where the page is pointed: the session it shows and the view the server last asked for. */
@@ -36,6 +38,8 @@ export interface AppOptions {
   challenges?: Challenges;
   /** Serves a built preview page; returns its same-origin path. */
   hostPreview?: (html: string) => string;
+  /** Loops designed ahead (docs/adr/0005). */
+  presets?: Preset[];
 }
 
 /**
@@ -118,6 +122,33 @@ export class App {
         store.session(message.sessionId);
         this.show("plan", message.sessionId);
         inbox.push({ type: "session_opened", sessionId: message.sessionId });
+        return;
+      }
+      case "preset_use": {
+        const preset = (this.#opts.presets ?? []).find((p) => p.id === message.presetId);
+        if (!preset) throw new KobayashiError(`no preset "${message.presetId}"`);
+        const session = store.create({
+          role: preset.role,
+          seniority: preset.seniority,
+          pace: message.pace,
+          topics: preset.rounds.map((r) => r.title),
+          notes: `From the preset "${preset.title}" (version ${preset.version}).`,
+          ...(message.company ? { company: message.company } : {}),
+        });
+        store.savePlan(session.id, {
+          status: "accepted",
+          source: "generic",
+          basis: `${preset.summary} A preset by ${preset.author.name}.`,
+          rounds: preset.rounds,
+          preset: { id: preset.id, version: preset.version },
+        });
+        this.show("plan", session.id);
+        inbox.push({ type: "plan_accepted", sessionId: session.id });
+        return;
+      }
+      case "archive_session": {
+        store.setArchived(message.sessionId, message.archived);
+        this.publish();
         return;
       }
       case "plan_accept": {
@@ -315,12 +346,15 @@ export class App {
       appMode: this.#opts.appMode ?? false,
       sessions: store.list().map((s) => {
         const states = store.roundStates(s.id);
+        const lastDone = states.lastIndexOf("done");
         return {
           ...s,
           rounds: { planned: states.length, done: states.filter((r) => r === "done").length },
+          lastVerdict: lastDone < 0 ? null : (store.verdict(s.id, lastDone + 1)?.verdict ?? null),
           briefing: store.briefing(s.id),
         };
       }),
+      presets: (this.#opts.presets ?? []).map(presetSummary),
       current: this.#focus.sessionId ? this.#current(this.#focus.sessionId) : null,
       view: { name: this.#focus.view, round: this.#focus.round, seq: this.#focus.seq },
     };
@@ -334,7 +368,8 @@ export class App {
       session: store.session(sessionId),
       briefing: store.briefing(sessionId),
       researchSaved: store.readText(sessionId, "research.md") !== null,
-      plan,
+      // A preset's questions are the interviewer's: the page never gets them.
+      plan: plan && { ...plan, rounds: plan.rounds.map(({ script: _, ...round }) => round) },
       rounds: store.roundStates(sessionId).map((state, i) => ({
         round: i + 1,
         state,

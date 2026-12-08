@@ -1,0 +1,159 @@
+{
+  "id": "frontend-react-mid",
+  "version": 1,
+  "title": "Frontend, the classic",
+  "summary": "A common frontend loop at product companies: React and browser fundamentals, a UI to build against an API, and a small frontend system design.",
+  "author": { "kind": "ai", "name": "Claude", "checked": "2026-12-08" },
+  "tags": ["frontend", "react", "typescript"],
+  "role": "Frontend Engineer",
+  "seniority": "mid",
+  "rounds": [
+    {
+      "type": "questionnaire",
+      "title": "React and the browser",
+      "minutes": 30,
+      "focus": "How React renders, state and effects, and what the browser does with the result",
+      "signals": [
+        {
+          "id": "rendering-model",
+          "description": "Explains when and why a component re-renders, and how keys and memoization change it",
+          "mustHave": true
+        },
+        {
+          "id": "state-placement",
+          "description": "Chooses where state lives (local, lifted, context, server cache) for a concrete case and says why",
+          "mustHave": true
+        },
+        {
+          "id": "effects",
+          "description": "Uses effects only to sync with outside systems, and cleans them up",
+          "mustHave": false
+        },
+        {
+          "id": "browser-basics",
+          "description": "Knows the event loop, layout and paint well enough to explain a slow interaction",
+          "mustHave": false
+        }
+      ],
+      "script": [
+        {
+          "question": "Walk me through what happens, step by step, when you call a state setter in a React component.",
+          "notes": "Batching, scheduling a render, the component and its children re-render, reconciliation by type and key, commit, effects after paint."
+        },
+        {
+          "question": "You have a search box that filters a list of two thousand rows, and typing feels laggy. How do you find out why, and what would you try?",
+          "notes": "Measure first (React Profiler, performance panel). Causes: re-rendering every row, expensive filter on each keystroke, unstable props. Fixes: memoised rows, useDeferredValue or debounce, virtualisation."
+        },
+        {
+          "question": "Where would you keep the current user, the filters of a table, and the draft of a form that is being edited? Why there?",
+          "notes": "User: context or server cache. Filters: URL so they can be shared. Draft: local form state. Good answers give reasons, not rules."
+        },
+        {
+          "question": "When do you reach for useEffect, and when is it the wrong tool?",
+          "notes": "Right: subscriptions, timers, syncing with non-React systems. Wrong: deriving state, handling events, fetching without a cache library. Mentions cleanup and Strict Mode double-run."
+        },
+        {
+          "question": "A button click starts a fetch, and the user navigates away before it returns. What can go wrong and how do you handle it?",
+          "notes": "Setting state after unmount, race between responses. AbortController in cleanup, ignore stale responses, or a query library that handles it."
+        }
+      ],
+      "vocabulary": [
+        "React",
+        "useState",
+        "useEffect",
+        "useMemo",
+        "useCallback",
+        "useDeferredValue",
+        "reconciliation",
+        "virtual DOM",
+        "Profiler",
+        "context",
+        "AbortController",
+        "debounce",
+        "virtualization",
+        "event loop",
+        "re-render",
+        "memoization",
+        "Strict Mode"
+      ]
+    },
+    {
+      "type": "coding",
+      "title": "Build it: a list against an API",
+      "minutes": 45,
+      "focus": "A React component that loads data from an API, handles loading and errors, and lets the user filter or page through it",
+      "stack": "react",
+      "signals": [
+        {
+          "id": "data-states",
+          "description": "Handles loading, empty and error states, not only the happy path",
+          "mustHave": true
+        },
+        {
+          "id": "working-ui",
+          "description": "Delivers working, accessible UI for the main requirements in the time",
+          "mustHave": true
+        },
+        {
+          "id": "talks-through",
+          "description": "Explains choices while coding and checks them with the tests",
+          "mustHave": false
+        }
+      ],
+      "vocabulary": [
+        "fetch",
+        "useEffect",
+        "loading state",
+        "error state",
+        "pagination",
+        "query string",
+        "aria-label",
+        "Testing Library",
+        "async",
+        "await"
+      ]
+    },
+    {
+      "type": "whiteboard",
+      "title": "Design: a frontend feature",
+      "minutes": 45,
+      "focus": "Designing the frontend of a feature end to end: components, data flow, API shape, performance and accessibility",
+      "signals": [
+        {
+          "id": "component-breakdown",
+          "description": "Breaks the feature into components with clear ownership of state and data",
+          "mustHave": true
+        },
+        {
+          "id": "api-and-caching",
+          "description": "Defines the API calls the UI needs and how responses are cached and refreshed",
+          "mustHave": true
+        },
+        {
+          "id": "tradeoffs",
+          "description": "Names trade-offs (rendering strategy, optimistic updates, bundle size) and picks one with reasons",
+          "mustHave": false
+        }
+      ],
+      "script": [
+        {
+          "question": "Design the frontend for a team chat's message thread: loading history, sending messages, and new messages arriving live. Start wherever you like.",
+          "notes": "Components (thread, message list, composer), pagination of history, WebSocket or SSE for live messages, optimistic send with failure state, scroll anchoring, virtualisation for long threads, accessibility of a live region."
+        }
+      ],
+      "vocabulary": [
+        "WebSocket",
+        "server-sent events",
+        "optimistic update",
+        "pagination",
+        "cursor",
+        "virtualization",
+        "cache",
+        "invalidation",
+        "live region",
+        "component tree",
+        "state management"
+      ]
+    }
+  ]
+}

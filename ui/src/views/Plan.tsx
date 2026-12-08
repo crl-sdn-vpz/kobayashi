@@ -5,9 +5,10 @@ import {
   RUNNABLE_ROUND_TYPES,
 } from "@kobayashi/protocol";
 import { useEffect, useRef, useState } from "react";
-import { clock, minutesTotal } from "../format.ts";
+import { Overprint } from "../components/Overprint.tsx";
 import { PractiseAgain } from "../components/PractiseAgain.tsx";
 import { PrepAside } from "../components/PrepAside.tsx";
+import { clock, minutesTotal } from "../format.ts";
 import { strings } from "../strings.ts";
 
 const s = strings.plan;
@@ -20,17 +21,9 @@ interface PlanProps {
   /** Asks for the microphone (from the click, so the browser allows it), then sends `message`. */
   startWith: (round: number, message: ClientMessage) => void;
   /** The round waiting for microphone permission, if any. */
-  micFor: number | null;
 }
 
-export function PlanView({
-  current,
-  modelState,
-  send,
-  onOpenDebrief,
-  startWith,
-  micFor,
-}: PlanProps) {
+export function PlanView({ current, modelState, send, onOpenDebrief, startWith }: PlanProps) {
   const { session, plan, rounds, researchSaved } = current;
   const [change, setChange] = useState("");
   const [changeSent, setChangeSent] = useState(false);
@@ -58,16 +51,15 @@ export function PlanView({
   const accepted = plan.status === "accepted";
 
   const starting = current.startingRound;
-  const busy = micFor !== null || starting !== null || current.active !== null;
+  const busy = starting !== null || current.active !== null;
   const start = (round: number) =>
     startWith(round, { type: "round_request", sessionId: session.id, round });
 
   return (
     <main className="page">
       <section>
-        <span className="label primary">{label}</span>
-        <h1>{s.title(plan.rounds.length)}</h1>
-        <StartingBanner micFor={micFor} starting={starting} />
+        <Overprint>{s.title(plan.rounds.length)}</Overprint>
+        <StartingBanner starting={starting} />
         {plan.basis && <p className="lead">{plan.basis}</p>}
         <dl className="spec">
           <dt>{s.classification}</dt>
@@ -119,10 +111,11 @@ export function PlanView({
                     <div className="row round-actions">
                       <button
                         type="button"
-                        className={`badge ${state.verdict.verdict === "PASS" ? "pass" : "rejected"}`}
+                        className="stamp-button"
+                        data-verdict={state.verdict.verdict}
                         onClick={() => onOpenDebrief(n)}
                       >
-                        {state.verdict.verdict}
+                        {strings.verdict[state.verdict.verdict]}
                       </button>
                       {runnable && !busy && (
                         <PractiseAgain
@@ -142,10 +135,10 @@ export function PlanView({
                     <span className="label">{s.notAvailable}</span>
                   ) : !accepted ? (
                     <span />
-                  ) : micFor === n || starting === n ? (
+                  ) : starting === n ? (
                     <span className="btn working-line" aria-live="polite">
                       <span className="spinner" aria-hidden="true" />
-                      {micFor === n ? strings.starting.micButton : strings.starting.button}
+                      {strings.starting.button}
                     </span>
                   ) : (
                     <button
@@ -331,18 +324,12 @@ function Building({ label, hasCompany, researchSaved, working }: BuildingProps) 
 }
 
 /** Shown from the click on Start until the round opens, so the wait is never silent. */
-export function StartingBanner({
-  micFor,
-  starting,
-}: {
-  micFor: number | null;
-  starting: number | null;
-}) {
-  if (micFor === null && starting === null) return null;
+export function StartingBanner({ starting }: { starting: number | null }) {
+  if (starting === null) return null;
   return (
     <p className="starting-banner" role="status">
       <span className="spinner" aria-hidden="true" />
-      {micFor !== null ? strings.starting.mic(micFor) : strings.starting.round(starting as number)}
+      {strings.starting.round(starting)}
     </p>
   );
 }

@@ -6,6 +6,7 @@ import {
   type TranscriptEntry,
 } from "@kobayashi/protocol";
 import { useEffect, useRef, useState } from "react";
+import { Kobi, type KobiMood } from "../components/Kobi.tsx";
 import { clock, duration, seconds } from "../format.ts";
 import type { Speaker } from "../speech/speaker.ts";
 import { useVoice, type Voice } from "../speech/useVoice.ts";
@@ -69,13 +70,13 @@ export function RoundView({ active, modelState, receivedAt, speaker, send }: Rou
     ? active.remainingMs
     : active.remainingMs - ((endSentAt ?? voice.now) - receivedAt);
   const elapsed = active.minutes * 60_000 - remaining;
-  const presence = ending
-    ? s.writingVerdict
+  const presence: PresenceState = ending
+    ? { text: s.writingVerdict, mood: "think" }
     : voice.speaking
-      ? s.speaking
+      ? { text: s.speaking, mood: "talk" }
       : modelState === "listening"
-        ? s.listening
-        : s.thinking;
+        ? { text: s.listening, mood: voice.talking ? "listen" : "idle" }
+        : { text: s.thinking, mood: "think" };
 
   return (
     <>
@@ -195,19 +196,19 @@ function VoiceMain({
 }: {
   active: ActiveRoundState;
   voice: Voice;
-  presence: string;
+  presence: PresenceState;
   ending: boolean;
   speaker: Speaker;
   send: (message: ClientMessage) => void;
 }) {
-  const { mode, speaking, talking, interim, sendAt, micError, windowLeft, now } = voice;
+  const { mode, talking, interim, sendAt, micError, windowLeft, now } = voice;
   const lastQuestion = [...active.transcript].reverse().find((t) => t.speaker === "interviewer");
   return (
     <main className="round">
       <section>
         <div className="stack" style={{ alignItems: "center", gap: 16 }}>
-          <Presence speaking={speaking} />
-          <span className="label red">{presence}</span>
+          <Kobi mood={presence.mood} size={150} />
+          <span className="label red">{presence.text}</span>
         </div>
         <h1 className="question" aria-live="polite">
           {lastQuestion?.text ?? s.waitingFirst}
@@ -253,19 +254,10 @@ function VoiceMain({
   );
 }
 
-export function Presence({ speaking, small }: { speaking: boolean; small?: boolean }) {
-  return (
-    <div className={small ? "presence small" : "presence"} data-speaking={speaking}>
-      <div>
-        <span />
-        <span />
-        <span />
-        <span />
-        <span />
-        <span />
-      </div>
-    </div>
-  );
+/** What the interviewer is doing, in words and as Kobi's face. */
+export interface PresenceState {
+  text: string;
+  mood: KobiMood;
 }
 
 /** While Claude writes the verdict: the one integrity question, asked before the verdict. */

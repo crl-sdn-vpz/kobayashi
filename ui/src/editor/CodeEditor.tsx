@@ -69,7 +69,7 @@ export function CodeEditor({
           readOnly: initial.current.readOnly,
           theme: THEME,
           automaticLayout: true,
-          fontFamily: "Source Code Pro, ui-monospace, monospace",
+          fontFamily: "Courier Prime, ui-monospace, monospace",
           fontSize: 14,
           lineHeight: 24,
           minimap: { enabled: false },
