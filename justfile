@@ -15,6 +15,16 @@ check: fmt-check lint typecheck test build
 run: build
     node bin/kobayashi.mjs
 
+# Install the `kobayashi` command (a link in ~/.local/bin to bin/kobayashi.mjs)
+install: build
+    mkdir -p ~/.local/bin
+    ln -sf "{{justfile_directory()}}/bin/kobayashi.mjs" ~/.local/bin/kobayashi
+    @case ":$PATH:" in *":$HOME/.local/bin:"*) echo "Installed: run kobayashi";; *) echo "Installed to ~/.local/bin/kobayashi; add ~/.local/bin to your PATH";; esac
+
+# Remove the `kobayashi` command
+uninstall:
+    rm -f ~/.local/bin/kobayashi
+
 # Build the simulator page (ui/dist) and bundle the MCP server (server/dist/kobayashi.mjs)
 build:
     pnpm --filter @kobayashi/ui build

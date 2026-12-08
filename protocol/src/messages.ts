@@ -41,6 +41,13 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("no_start"), afterMs: z.number().int().min(0) }),
   z.object({ type: z.literal("end_round") }),
+  z.object({
+    type: z.literal("practise_again"),
+    sessionId: sessionIdSchema,
+    questions: z.enum(["same", "new"]),
+    /** Start this round of the copy straight away. */
+    round: z.number().int().min(1).optional(),
+  }),
   z.object({ type: z.literal("end_session") }),
 ]);
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
@@ -89,14 +96,17 @@ export interface CurrentSession {
     verdict: VerdictFile | null;
   }[];
   active: ActiveRoundState | null;
+  /** The user asked to start this round and Claude is preparing it. */
+  startingRound: number | null;
 }
 
 export interface AppState {
   /**
+   * starting: Claude has not reached Kobayashi yet (the launcher just started it);
    * listening: Claude waits for the user and uses no tokens; working: Claude is thinking or acting;
    * stopped: the user ended the session and Claude has stopped.
    */
-  modelState: "listening" | "working" | "stopped";
+  modelState: "starting" | "listening" | "working" | "stopped";
   /** How many times this server handed control back to Claude (each one is a model turn). */
   claudeTurns: number;
   /** Started by the kobayashi command: ending the session stops Claude and the server. */

@@ -1,4 +1,4 @@
-import type { ViewName } from "@kobayashi/protocol";
+import type { ClientMessage, ViewName } from "@kobayashi/protocol";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Header } from "./components/Header.tsx";
 import { useServer } from "./connection.ts";
@@ -44,6 +44,18 @@ export function App() {
 
   useEffect(() => onSpeak((text) => speaker.say(text)), [onSpeak, speaker]);
 
+  // The round waiting for microphone permission: shown at once, before the server knows anything.
+  const [micFor, setMicFor] = useState<number | null>(null);
+  const startWith = useCallback(
+    async (round: number, message: ClientMessage) => {
+      setMicFor(round);
+      const allowed = await prepareAudio();
+      setMicFor(null);
+      if (allowed) send(message);
+    },
+    [send],
+  );
+
   const openDebrief = useCallback((round: number) => {
     setDebriefRound(round);
     setView("debrief");
@@ -83,7 +95,8 @@ export function App() {
         round={debriefRound}
         send={send}
         onBack={() => setView("plan")}
-        prepareAudio={prepareAudio}
+        startWith={startWith}
+        micFor={micFor}
       />
     );
   } else if ((view === "plan" || view === "round") && current) {
@@ -93,7 +106,8 @@ export function App() {
         modelState={state?.modelState ?? "working"}
         send={send}
         onOpenDebrief={openDebrief}
-        prepareAudio={prepareAudio}
+        startWith={startWith}
+        micFor={micFor}
       />
     );
   } else {

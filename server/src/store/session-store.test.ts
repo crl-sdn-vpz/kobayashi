@@ -89,6 +89,41 @@ describe("SessionStore", () => {
     );
   });
 
+  it("copies a session to practise again, with its plan accepted and earlier questions", () => {
+    const original = store.create({ role: "SRE", seniority: "mid", topics: ["k8s"] });
+    assert.throws(() => store.practiceCopy(original.id, true), /no plan/);
+    store.savePlan(original.id, { ...plan, status: "proposed" });
+    store.appendEvent(original.id, 1, { type: "round_started", elapsedMs: 0 });
+    store.appendEvent(original.id, 1, {
+      type: "interviewer_said",
+      kind: "question",
+      text: "Q1?",
+      elapsedMs: 1,
+    });
+    store.appendEvent(original.id, 1, {
+      type: "interviewer_said",
+      kind: "follow_up",
+      text: "Why?",
+      elapsedMs: 2,
+    });
+    store.appendEvent(original.id, 1, {
+      type: "interviewer_said",
+      kind: "question",
+      text: "Q2?",
+      elapsedMs: 3,
+    });
+    const copy = store.practiceCopy(original.id, true);
+    assert.equal(copy.copiedFrom, original.id);
+    assert.equal(copy.repeatQuestions, true);
+    assert.equal(store.plan(copy.id)?.status, "accepted");
+    assert.deepEqual(store.roundStates(copy.id), ["not_started"]);
+    assert.deepEqual(store.previousQuestions(copy.id, 1), ["Q1?", "Q2?"]);
+    // A copy of the copy finds the questions two levels up.
+    const again = store.practiceCopy(copy.id, true);
+    assert.deepEqual(store.previousQuestions(again.id, 1), ["Q1?", "Q2?"]);
+    assert.equal(store.practiceCopy(original.id, false).repeatQuestions, false);
+  });
+
   it("tracks round state, appends events in order and locks the plan once a round starts", () => {
     const s = store.create({ role: "SRE", seniority: "mid", topics: ["on-call"] });
     store.savePlan(s.id, plan);
