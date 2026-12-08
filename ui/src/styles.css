@@ -1412,3 +1412,7 @@ span.btn.working-line {
   font-size: 12px;
   color: var(--muted);
 }
+.test-results pre.script-output {
+  margin: 0;
+  color: var(--ink);
+}

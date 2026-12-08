@@ -85,9 +85,9 @@ to read their code faster, never as the only right answer: different working cod
 show, quote or hint the solution or the hidden tests.
 
 What changes from the playbook above:
-- The candidate has a project, not one file: they can add files, run the app in a live preview
-  (with a mock of the API in the statement) and run the visible tests. Code is still read, but it
-  also runs.
+- The candidate has a project, not one file: they can add files, run the code (`react`: the app
+  in a live preview with a mock of the API; `typescript`: `src/main.ts`, showing what it prints)
+  and run the visible tests. Code is still read, but it also runs.
 - Checkpoints name the `file` in `selection`, list the project's `files`, and the diff covers every
   changed file (a `--- path` line before each). `artifact_get` takes a `path`.
 - Any result may carry `tests`: one line per test run since the last result ("ran the visible

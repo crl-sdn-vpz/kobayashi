@@ -20,7 +20,7 @@ export function integrityReport(events: StoredEvent[]): IntegrityReport | null {
     typingBursts: 0,
     silentThenFluent: 0,
     testRuns: 0,
-    previewRuns: 0,
+    codeRuns: 0,
     selfDeclared: null,
   };
   for (const e of events.slice(start)) {
@@ -34,8 +34,8 @@ export function integrityReport(events: StoredEvent[]): IntegrityReport | null {
       report.typingBursts += 1;
     } else if (e.type === "tests_run") {
       report.testRuns += 1;
-    } else if (e.type === "preview_run") {
-      report.previewRuns += 1;
+    } else if (e.type === "preview_run" || e.type === "script_run") {
+      report.codeRuns += 1;
     } else if (e.type === "self_declared") {
       report.selfDeclared = e.noHelp === true;
     } else if (

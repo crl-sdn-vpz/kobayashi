@@ -41,7 +41,7 @@ describe("integrityReport", () => {
       typingBursts: 1,
       silentThenFluent: 1,
       testRuns: 0,
-      previewRuns: 0,
+      codeRuns: 0,
       selfDeclared: true,
     });
   });

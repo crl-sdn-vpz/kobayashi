@@ -73,8 +73,10 @@ for the role and seniority. For `plan_save`:
 - Each round: type, title, minutes, focus, signals as `rubrics.md` describes, and `vocabulary`:
   10–30 technical terms the candidate is likely to say (names of tools, patterns, algorithms).
   The page uses them to help speech recognition.
-- Coding rounds for frontend work in React get `stack: "react"`: their problem runs and is
-  tested (`challenges.md`). Other coding rounds have no `stack` and work by reading and tracing.
+- Coding rounds get a `stack` when their code should run and be tested (`challenges.md`):
+  `react` for frontend UI work, `typescript` for logic in TypeScript or JavaScript (functions,
+  classes, data structures). Other coding rounds (other languages, for now) have no `stack` and
+  work by reading and tracing.
 - Only round types with a playbook in `rounds/` can be run now: `questionnaire`, `coding` and
   `whiteboard`. Keep
   other rounds if the real loop has them; the page marks them "not available yet".

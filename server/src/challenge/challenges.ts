@@ -1,7 +1,13 @@
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Challenge, ChallengeStack, ProjectFile, TestRunView } from "@kobayashi/protocol";
+import type {
+  Challenge,
+  ChallengeStack,
+  ProjectFile,
+  ScriptRunView,
+  TestRunView,
+} from "@kobayashi/protocol";
 import { KobayashiError } from "../errors.ts";
 import type { SessionStore } from "../store/session-store.ts";
 import { type CheckResult, checkChallenge } from "./check.ts";
@@ -10,6 +16,7 @@ import {
   buildCandidateProject,
   kitPreview,
   kitRunner,
+  kitScript,
   type PreviewResult,
   type RunResult,
   startingFiles,
@@ -108,6 +115,25 @@ export class Challenges {
       tests,
       timedOut: run.timedOut,
     };
+  }
+
+  /** The candidate pressed Run in a stack without a UI: src/main.ts runs, its output comes back. */
+  async runScript(challenge: Challenge, files: ProjectFile[]): Promise<ScriptRunView> {
+    const kitDir = join(this.#kitsDir, challenge.stack);
+    const work = mkdtempSync(join(tmpdir(), "kobayashi-script-"));
+    try {
+      buildCandidateProject(join(work, "project"), kitDir, challenge, files, []);
+      const run = await kitScript(kitDir, join(work, "project"), join(work, "out"), "src/main.ts");
+      return {
+        built: run.build.ok,
+        buildErrors: run.build.errors,
+        output: run.output,
+        exitCode: run.exitCode,
+        timedOut: run.timedOut,
+      };
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
   }
 
   /** The candidate pressed Run: their project bundled for the live preview. */

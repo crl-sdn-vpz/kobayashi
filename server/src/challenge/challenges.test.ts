@@ -279,3 +279,45 @@ describe("Challenges during a round, with the React kit", () => {
     assert.equal(broken.errors[0]?.file, "src/App.tsx");
   });
 });
+
+describe("the TypeScript kit", () => {
+  const tsExample = readChallenge(join(EXAMPLES_DIR, "typescript-rate-limiter"));
+  const tsKit = join(KITS_DIR, "typescript");
+  const challenges = new Challenges({
+    store: new SessionStore(home),
+    kitsDir: KITS_DIR,
+    examplesDir: EXAMPLES_DIR,
+  });
+
+  it("accepts the built-in example", { timeout: 120_000 }, async () => {
+    const work = mkdtempSync(join(tmpdir(), "kobayashi-check-"));
+    try {
+      const check = await checkChallenge(tsExample, tsKit, work, kitRunner(tsKit));
+      assert.deepEqual(check.failures, []);
+      assert.equal(check.summary.hiddenTests, 6);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+
+  it("runs src/main.ts and returns what it printed, within the limits", {
+    timeout: 120_000,
+  }, async () => {
+    const files = challenges.startingFiles(tsExample);
+    assert.deepEqual(
+      files.map((f) => f.path),
+      ["src/main.ts", "src/rate-limiter.ts"],
+    );
+    const run = await challenges.runScript(tsExample, files);
+    assert.deepEqual([run.built, run.output, run.exitCode], [true, "true true true\n", 0]);
+    const reading = await challenges.runScript(tsExample, [
+      ...files.filter((f) => f.path !== "src/main.ts"),
+      {
+        path: "src/main.ts",
+        content: 'import { readFileSync } from "node:fs";\nreadFileSync("/etc/hostname");',
+      },
+    ]);
+    assert.match(reading.output, /ERR_ACCESS_DENIED/);
+    assert.notEqual(reading.exitCode, 0);
+  });
+});

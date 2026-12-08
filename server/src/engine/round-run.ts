@@ -10,9 +10,10 @@ import type {
   ProjectFile,
   ProjectState,
   SayKind,
+  ScriptRunView,
   TestRunView,
 } from "@kobayashi/protocol";
-import { FOCUS_LOSS_MIN_MS } from "@kobayashi/protocol";
+import { FOCUS_LOSS_MIN_MS, STACK_RUN } from "@kobayashi/protocol";
 import { describeBoard, regionLabels } from "./board.ts";
 import type { Clock } from "./clock.ts";
 import { lineDiff } from "./line-diff.ts";
@@ -56,6 +57,7 @@ export type RoundEventInput =
   | { type: "final_project"; files: ProjectFile[]; autocomplete: boolean }
   | { type: "tests_run"; built: boolean; passed: number; failed: number; failing: string[] }
   | { type: "preview_run"; built: boolean }
+  | { type: "script_run"; built: boolean; exitCode: number | null; timedOut: boolean }
   | { type: "final_tests"; built: boolean; passed: number; failed: number; failing: string[] }
   | ({
       type: "board_checkpoint";
@@ -229,6 +231,7 @@ interface ProjectWork {
   visibleTests: { name: string; content: string }[];
   testing: boolean;
   lastTests: TestRunView | null;
+  script: ProjectState["script"];
   preview: ProjectState["preview"];
 }
 
@@ -461,6 +464,26 @@ export class RoundRun {
       passed: result.tests.length - failing.length,
       failed: failing.length,
       failing,
+    });
+  }
+
+  /** Runnable rounds without a UI: a run of src/main.ts started; false if one is running. */
+  startScript(): boolean {
+    const p = this.#work?.project;
+    if (!p || p.script.running || this.isEnding()) return false;
+    p.script = { ...p.script, running: true };
+    return true;
+  }
+
+  finishScript(result: ScriptRunView): void {
+    const p = this.#work?.project;
+    if (!p) return;
+    p.script = { running: false, result };
+    this.#log({
+      type: "script_run",
+      built: result.built,
+      exitCode: result.exitCode,
+      timedOut: result.timedOut,
     });
   }
 
@@ -874,10 +897,15 @@ function startProject(project: NonNullable<WorkOptions["project"]>): ProjectWork
     stack: project.stack,
     files,
     checkpointFiles: new Map(files),
-    active: files.has("src/App.tsx") ? "src/App.tsx" : (project.files[0]?.path ?? "src/App.tsx"),
+    // The problem's own file: App.tsx in React, otherwise the first file that is not the entry.
+    active: files.has("src/App.tsx")
+      ? "src/App.tsx"
+      : ((project.files.find((f) => !/^src\/main\.tsx?$/.test(f.path)) ?? project.files[0])?.path ??
+        "src/main.ts"),
     visibleTests: project.visibleTests,
     testing: false,
     lastTests: null,
+    script: { running: false, result: null },
     preview: { building: false, url: null, errors: [], seq: 0 },
   };
 }
@@ -890,6 +918,8 @@ function projectState(p: ProjectWork): ProjectState {
     visibleTests: p.visibleTests,
     testing: p.testing,
     lastTests: p.lastTests,
+    runs: STACK_RUN[p.stack],
+    script: p.script,
     preview: p.preview,
   };
 }

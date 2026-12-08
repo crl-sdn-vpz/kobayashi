@@ -19,8 +19,16 @@ export type RoundType = (typeof ROUND_TYPES)[number];
 export const RUNNABLE_ROUND_TYPES: readonly RoundType[] = ["questionnaire", "coding", "whiteboard"];
 
 /** Stacks a coding round's problem can be written for, so its code runs (docs/adr/0004). */
-export const CHALLENGE_STACKS = ["react"] as const;
+export const CHALLENGE_STACKS = ["react", "typescript"] as const;
 export type ChallengeStack = (typeof CHALLENGE_STACKS)[number];
+/**
+ * What Run does in each stack: build the app into the live preview, or run src/main.ts and show
+ * what it prints.
+ */
+export const STACK_RUN: Record<ChallengeStack, "preview" | "script"> = {
+  react: "preview",
+  typescript: "script",
+};
 
 /** Languages the coding round's editor highlights (Monaco language ids). */
 export const CODE_LANGUAGES = [
@@ -307,9 +315,9 @@ export interface IntegrityReport {
   typingBursts: number;
   /** Answers that started after a long silence and ran long and fluent. */
   silentThenFluent: number;
-  /** Runnable coding rounds: visible test runs and preview builds the candidate asked for. */
+  /** Runnable coding rounds: visible test runs, and runs of the code (preview or script). */
   testRuns: number;
-  previewRuns: number;
+  codeRuns: number;
   /** The candidate's own statement: true = no outside help; null = not answered. */
   selfDeclared: boolean | null;
 }

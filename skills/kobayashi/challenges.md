@@ -2,9 +2,13 @@
 
 A coding round planned with a `stack` gets a problem whose code runs, written by you for this
 plan and saved with `challenge_save` once the plan is accepted. The server runs it before
-accepting it. Read the example first:
-`../../challenges/examples/react-paginated-users/` (from this skill's folder: `challenge.json`,
-`files/`, `tests/`, `solution/`, `mock/api.json`).
+accepting it. Read the example for the round's stack first (paths from this skill's folder;
+each has `challenge.json`, `files/`, `tests/`, `solution/` and maybe `mock/api.json`):
+
+| Stack | What it is for | Example |
+| --- | --- | --- |
+| `react` | A UI: components, data fetching, forms, state | `../../challenges/examples/react-paginated-users/` |
+| `typescript` | Logic without a UI: functions, classes, data structures, types (also for JavaScript roles: plain JavaScript is valid TypeScript) | `../../challenges/examples/typescript-rate-limiter/` |
 
 ## Choosing the problem
 
@@ -21,12 +25,15 @@ accepting it. Read the example first:
 - `title`, `statement` (as the interviewer would say it, with the API's shape if there is one)
   and `requirements`: 1–10 short, testable sentences, numbered R1, R2, … in order. State exact
   texts the tests look for ("Show \"Loading…\""), roles ("a button named Retry") and API paths.
-- `files`: the starting files, laid over the base project (`src/main.tsx` renders the default
-  export of `src/App.tsx`). Give a skeleton: types, the component's empty shell, maybe a helper's
-  signature. It must build. Never give away the solution.
+- `files`: the starting files, laid over the base project. Give a skeleton: types, the empty
+  shell, maybe a helper's signature. It must build. Never give away the solution.
+  - `react`: `src/main.tsx` (yours to leave alone) renders the default export of `src/App.tsx`.
+  - `typescript`: put the code under test in its own file (`src/rate-limiter.ts`) with the
+    signatures the tests import. `src/main.ts` is the candidate's scratch file, run by the Run
+    button: you may give it a short usage example that prints something.
 - `solution`: files laid over the starting files that pass every test. Write it as a strong
   candidate would, simply.
-- `mock`: the HTTP API that `fetch` reaches in tests: `{ "routes": [{ "method", "path",
+- `mock` (`react` only): the HTTP API that `fetch` reaches in tests: `{ "routes": [{ "method", "path",
   "query", "status", "body", "delayMs" }] }`. Paths may have `:params`; `query` only matches
   requests with those values; a small `delayMs` (20) lets tests see loading states. Unmatched
   requests get a 404.
@@ -36,7 +43,7 @@ accepting it. Read the example first:
 
 ## Tests
 
-Each test file is TypeScript run by Node's test runner on a browser DOM (jsdom):
+Each test file is TypeScript run by Node's test runner; in `react`, on a browser DOM (jsdom):
 
 ```tsx
 import { render, screen, within } from "@testing-library/react";
@@ -57,8 +64,11 @@ test("R2: shows Loading… until the page arrives", async () => {
   the top level of the file (no `describe`).
 - Import the candidate's code from `../../src/...` (tests live in `tests/visible/` and
   `tests/hidden/`).
-- Available: `@testing-library/react`, `@testing-library/user-event`, `node:assert/strict`,
-  `node:test`, and `kobayashi/test`: `mockRequests()` (requests made in this test: `method`,
+- `typescript` tests import from `node:test` and `node:assert/strict` only, and call the code
+  directly. Pass time in as a parameter (`allow(client, now)`) rather than reading the clock, so
+  tests are exact; avoid real timers.
+- `react` tests may also use `@testing-library/react`, `@testing-library/user-event` and
+  `kobayashi/test`: `mockRequests()` (requests made in this test: `method`,
   `path`, `query`, parsed `body`) and `setMockRoutes(routes)` (other answers for this test only,
   e.g. a 500). Nothing else: no jest-dom matchers, no `vi`/`jest`.
 - Test behaviour the requirements state, through what the user sees: roles, names, visible

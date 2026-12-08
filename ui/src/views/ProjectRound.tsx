@@ -5,6 +5,7 @@ import type {
   LineRange,
   ProjectFile,
   ProjectState,
+  ScriptRunView,
   TestRunView,
 } from "@kobayashi/protocol";
 import { sourcePathSchema } from "@kobayashi/protocol";
@@ -21,7 +22,7 @@ const p = strings.project;
 /** The project goes to the server this long after the candidate stops typing. */
 const PROJECT_SYNC_MS = 800;
 /** Files the candidate cannot delete: the base project needs them. */
-const KEPT = new Set(["src/main.tsx", "src/App.tsx"]);
+const KEPT = new Set(["src/main.tsx", "src/App.tsx", "src/main.ts"]);
 const TESTS_PREFIX = "tests/visible/";
 
 type Compose = (answer: AssembledAnswer) => ClientMessage;
@@ -65,7 +66,7 @@ export function ProjectMain({
   const [panel, setPanel] = useState<"preview" | "tests">("preview");
   const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const testOpen = open.startsWith(TESTS_PREFIX);
-  const editing = testOpen ? (project.active ?? "src/App.tsx") : open;
+  const editing = testOpen ? project.active : open;
 
   const files = (): ProjectFile[] =>
     [...contents.current].map(([path, content]) => ({ path, content }));
@@ -120,9 +121,12 @@ export function ProjectMain({
     if (!window.confirm(p.deleteConfirm(path))) return;
     contents.current.delete(path);
     setPaths([...contents.current.keys()]);
-    const next = open === path ? "src/App.tsx" : open;
+    const fallback = contents.current.has(project.active)
+      ? project.active
+      : ([...contents.current.keys()][0] ?? project.active);
+    const next = open === path ? fallback : open;
     setOpen(next);
-    sync(autocomplete, next.startsWith(TESTS_PREFIX) ? "src/App.tsx" : next);
+    sync(autocomplete, next.startsWith(TESTS_PREFIX) ? fallback : next);
   };
 
   const since = ending
@@ -210,7 +214,7 @@ export function ProjectMain({
           onRun={() => {
             sync();
             setPanel("preview");
-            send({ type: "preview_request" });
+            send({ type: project.runs === "script" ? "run_script" : "preview_request" });
           }}
           onTest={() => {
             sync();
@@ -377,7 +381,9 @@ function RunPanel({
   onRun: () => void;
   onTest: () => void;
 }) {
-  const { preview, lastTests, testing } = project;
+  const { preview, lastTests, testing, script } = project;
+  const scriptStack = project.runs === "script";
+  const runBusy = scriptStack ? script.running : preview.building;
   return (
     <div className="run-panel">
       <div className="run-bar">
@@ -389,7 +395,7 @@ function RunPanel({
             className={panel === "preview" ? "tab on" : "tab"}
             onClick={() => onPanel("preview")}
           >
-            {p.preview}
+            {scriptStack ? p.outputTab : p.preview}
           </button>
           <button
             type="button"
@@ -402,20 +408,23 @@ function RunPanel({
           </button>
         </div>
         <div className="row" style={{ gap: 8 }}>
-          <button
-            type="button"
-            className="btn"
-            disabled={ending || preview.building}
-            onClick={onRun}
-          >
-            {preview.building ? p.building : p.run}
+          <button type="button" className="btn" disabled={ending || runBusy} onClick={onRun}>
+            {runBusy ? (scriptStack ? p.running : p.building) : p.run}
           </button>
           <button type="button" className="btn" disabled={ending || testing} onClick={onTest}>
             {testing ? p.testing : p.test}
           </button>
         </div>
       </div>
-      {panel === "preview" ? (
+      {panel === "preview" && scriptStack ? (
+        <div className="run-body">
+          {script.result ? (
+            <ScriptOutput run={script.result} />
+          ) : (
+            <p className="muted">{p.scriptHint}</p>
+          )}
+        </div>
+      ) : panel === "preview" ? (
         <div className="run-body preview-body">
           {preview.errors.length > 0 ? (
             <BuildErrors errors={preview.errors} />
@@ -434,6 +443,19 @@ function RunPanel({
         <div className="run-body">
           {lastTests ? <TestResults run={lastTests} /> : <p className="muted">{p.testsHint}</p>}
         </div>
+      )}
+    </div>
+  );
+}
+
+function ScriptOutput({ run }: { run: ScriptRunView }) {
+  if (!run.built) return <BuildErrors errors={run.buildErrors} />;
+  return (
+    <div className="test-results">
+      {run.timedOut && <p className="timer-color">{p.scriptTimedOut}</p>}
+      <pre className="script-output">{run.output || p.noOutput}</pre>
+      {run.exitCode !== null && run.exitCode !== 0 && (
+        <p className="timer-color">{p.exitCode(run.exitCode)}</p>
       )}
     </div>
   );

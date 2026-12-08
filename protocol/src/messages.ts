@@ -108,6 +108,8 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("run_tests") }),
   /** Runnable coding rounds: build the live preview from the project as last sent. */
   z.object({ type: z.literal("preview_request") }),
+  /** Runnable coding rounds without a UI: run src/main.ts from the project as last sent. */
+  z.object({ type: z.literal("run_script") }),
   z.object({ type: z.literal("end_round") }),
   /** Integrity: the page lost or regained focus during a round. */
   z.object({ type: z.literal("focus"), away: z.boolean() }),
@@ -180,6 +182,15 @@ export interface TestRunView {
   timedOut: boolean;
 }
 
+/** A run of src/main.ts: what it printed. */
+export interface ScriptRunView {
+  built: boolean;
+  buildErrors: { file?: string; line?: number; text: string }[];
+  output: string;
+  exitCode: number | null;
+  timedOut: boolean;
+}
+
 /** Runnable coding rounds: the candidate's project, its tests and its preview. */
 export interface ProjectState {
   stack: ChallengeStack;
@@ -190,6 +201,9 @@ export interface ProjectState {
   visibleTests: { name: string; content: string }[];
   testing: boolean;
   lastTests: TestRunView | null;
+  /** What Run does: the live preview (UI stacks) or a run of src/main.ts. */
+  runs: "preview" | "script";
+  script: { running: boolean; result: ScriptRunView | null };
   preview: {
     building: boolean;
     /** Same-origin path of the latest built preview; null before the first build. */

@@ -1,0 +1,9 @@
+{
+  "name": "@kobayashi/kit-shared",
+  "private": true,
+  "type": "module",
+  "description": "Test and script runner shared by the Node-based challenge kits (docs/adr/0004).",
+  "dependencies": {
+    "esbuild": "0.28.2"
+  }
+}

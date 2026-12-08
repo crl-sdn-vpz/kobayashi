@@ -33,15 +33,38 @@ export interface RunResult {
 export type TestRunner = (project: string, out: string, mock?: string) => Promise<RunResult>;
 
 const RUN_TIMEOUT_MS = 30_000;
+const SCRIPT_TIMEOUT_MS = 10_000;
 
 /** The kit's runner in a separate Node process with a bare environment (no tokens, no keys). */
 export function kitRunner(kitDir: string): TestRunner {
   return (project, out, mock) => {
-    const args = [join(kitDir, "runner", "run.mjs"), project, "--out", out];
+    const args = [sharedRunner(kitDir), project, "--kit", kitDir, "--out", out];
     if (mock) args.push("--mock", mock);
     args.push("--timeout", String(RUN_TIMEOUT_MS));
     return runKitScript<RunResult>(args, "challenge runner");
   };
+}
+
+/** The runner every Node-based kit shares (kits/shared/run.mjs). */
+const sharedRunner = (kitDir: string) => join(kitDir, "..", "shared", "run.mjs");
+
+export interface ScriptResult {
+  build: RunResult["build"];
+  output: string;
+  exitCode: number | null;
+  timedOut: boolean;
+}
+
+/** Runs one file of a project (src/main.ts) with the kit's limits and reports what it printed. */
+export function kitScript(
+  kitDir: string,
+  project: string,
+  out: string,
+  entry: string,
+): Promise<ScriptResult> {
+  const args = [sharedRunner(kitDir), project, "--kit", kitDir, "--out", out, "--script", entry];
+  args.push("--timeout", String(SCRIPT_TIMEOUT_MS));
+  return runKitScript<ScriptResult>(args, "script runner");
 }
 
 export type PreviewResult =

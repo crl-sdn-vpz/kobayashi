@@ -123,7 +123,7 @@ export const strings = {
     start: "Start round →",
     upNext: "UP NEXT",
     notAvailable: "NOT AVAILABLE YET",
-    stacks: { react: "React" },
+    stacks: { react: "React", typescript: "TypeScript" },
     challenge: {
       preparing: "PREPARING THE PROBLEM…",
       ready: "PROBLEM READY",
@@ -258,6 +258,12 @@ export const strings = {
     explainNow: (file: string, r: { startLine: number; endLine: number } | null) =>
       `Checkpoint on ${r ? (r.startLine === r.endLine ? `line ${r.startLine} of ${file}` : `lines ${r.startLine}–${r.endLine} of ${file}`) : file}: hold Ctrl+Space and explain it.`,
     preview: "Preview",
+    outputTab: "Output",
+    running: "Running…",
+    scriptHint: "Press Run to run src/main.ts and see what it prints.",
+    exitCode: (code: number) => `Exited with code ${code}`,
+    scriptTimedOut: "Stopped after 10 seconds: look for a loop that never ends.",
+    noOutput: "(nothing printed)",
     testsTab: (run: { built: boolean; tests: { passed: boolean }[] } | null) =>
       !run
         ? "Tests"
@@ -289,7 +295,7 @@ export const strings = {
       n === 0 ? "0 pastes" : `${n} ${n === 1 ? "paste" : "pastes"}, ${chars} characters`,
     bursts: (n: number) => `${n} typing ${n === 1 ? "burst" : "bursts"} far above hand speed`,
     runs: (tests: number, previews: number) =>
-      `Ran the tests ${tests} ${tests === 1 ? "time" : "times"} and the app ${previews} ${previews === 1 ? "time" : "times"}`,
+      `Ran the tests ${tests} ${tests === 1 ? "time" : "times"} and the code ${previews} ${previews === 1 ? "time" : "times"}`,
     silent: (n: number) =>
       `${n} long ${n === 1 ? "answer" : "answers"} after a silence of 30 s or more`,
     declared: "Self-declared: no outside help",

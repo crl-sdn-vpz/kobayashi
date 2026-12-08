@@ -85,8 +85,8 @@ not hold, the fallback becomes a larger hand-written library.
 
 | Stack | Runs where | Tests |
 | --- | --- | --- |
-| `typescript` / `javascript` (logic, classes, types) | Browser worker; TypeScript transpiled in the page | Small `describe`/`it`/`expect` harness in the worker |
-| `react` (TypeScript, Vite-style project; React only) | Browser: bundled in the page, rendered in a sandboxed preview frame; `fetch` to the mock API answered inside the frame | Testing Library in the preview frame |
+| `typescript` (logic, classes, types; JavaScript is valid TypeScript) | Local Node process; Run executes `src/main.ts` and shows its output | `node:test` and `node:assert` |
+| `react` (TypeScript, Vite-style project; React only) | Preview: bundled by the kit, served to a sandboxed frame with no network; `fetch` answered by the mock API inside the frame | Testing Library on jsdom in a local Node process |
 | `node` (TypeScript, Express) | Local Node process (Node 24 runs `.ts` directly) | `node --test`, calling the candidate's server over HTTP on a free local port |
 | `python` (FastAPI) | Local Python process from a Kobayashi-managed environment | `pytest` with FastAPI's test client |
 
@@ -99,7 +99,8 @@ setup", until the user agrees to it.
 The code is the candidate's own or comes from Claude or the built-in examples, and runs on their
 own machine, but it still runs with limits:
 
-- Browser stacks run in a worker or a sandboxed frame (no same-origin access to the page).
+- The React preview runs in a sandboxed frame: opaque origin, no network, no access to the page.
+- Tests and scripts of every Node-based stack run through one shared runner (`kits/shared/`).
 - Local processes run in the round's workspace with a stripped environment (no tokens, no
   `ANTHROPIC_*`), a time limit, an output limit, and the whole process tree killed afterwards.
 - Node processes also run under Node's permission model (`--permission`, file reads limited
@@ -122,6 +123,10 @@ own machine, but it still runs with limits:
 - A plan's coding round says whether running code is allowed (from the company's real process
   when research shows it). When it is not, the round works as today.
 - The integrity report counts runs and test runs, as facts.
+
+Changed during M6 (2026-12-08): tests of every stack run in a local Node process, not in the
+browser, so the server can check a problem with no page open and grading runs the same way as
+the candidate's own test runs.
 
 ## Consequences
 

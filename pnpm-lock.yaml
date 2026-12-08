@@ -200,6 +200,12 @@ importers:
         specifier: 19.1.10
         version: 19.1.10(react@19.1.10)
 
+  kits/shared:
+    dependencies:
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
+
   protocol:
     dependencies:
       zod:

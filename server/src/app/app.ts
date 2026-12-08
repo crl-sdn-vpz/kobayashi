@@ -187,6 +187,10 @@ export class App {
         this.#preview(this.#runnable());
         return;
       }
+      case "run_script": {
+        this.#runScript(this.#runnable());
+        return;
+      }
       case "code_update": {
         const active = rounds.current();
         if (!active) throw new KobayashiError("no round is running");
@@ -413,6 +417,27 @@ export class App {
       .then((view) => {
         if (!this.#stillRunning(active)) return;
         active.run.finishTests(view);
+        this.publish();
+      });
+  }
+
+  #runScript({ active, challenges }: { active: ActiveRound; challenges: Challenges }): void {
+    const challenge = this.#opts.store.challenge(active.sessionId, active.round);
+    const files = active.run.projectFiles();
+    if (!challenge || !files || !active.run.startScript()) return;
+    this.publish();
+    challenges
+      .runScript(challenge, files)
+      .catch((error: unknown) => ({
+        built: false,
+        buildErrors: [{ text: `the script runner failed: ${String(error)}` }],
+        output: "",
+        exitCode: null,
+        timedOut: false,
+      }))
+      .then((result) => {
+        if (!this.#stillRunning(active)) return;
+        active.run.finishScript(result);
         this.publish();
       });
   }
