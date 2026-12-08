@@ -1,0 +1,156 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, describe, it } from "node:test";
+import type { Plan, ServerMessage } from "@kobayashi/protocol";
+import { ActiveRounds } from "../engine/active-rounds.ts";
+import { FakeClock } from "../engine/fake-clock.ts";
+import { Inbox } from "../engine/inbox.ts";
+import { RoundRun } from "../engine/round-run.ts";
+import { SessionStore } from "../store/session-store.ts";
+import { App } from "./app.ts";
+
+const home = mkdtempSync(join(tmpdir(), "kobayashi-app-"));
+after(() => rmSync(home, { recursive: true, force: true }));
+
+const plan: Plan = {
+  status: "proposed",
+  source: "generic",
+  basis: "Generic senior backend loop.",
+  rounds: [
+    {
+      type: "questionnaire",
+      title: "Fundamentals",
+      minutes: 10,
+      focus: "caching",
+      signals: [{ id: "caching", description: "cache invalidation", mustHave: true }],
+      vocabulary: ["Redis"],
+    },
+    {
+      type: "coding",
+      title: "Pairing",
+      minutes: 45,
+      focus: "rate limiter",
+      signals: [{ id: "works", description: "working code", mustHave: true }],
+    },
+  ],
+};
+
+function setup() {
+  const clock = new FakeClock();
+  const store = new SessionStore(home);
+  const rounds = new ActiveRounds();
+  const inbox = new Inbox(clock, 90_000);
+  const sent: ServerMessage[] = [];
+  const app = new App({ store, rounds, inbox, broadcast: (m) => sent.push(m) });
+  const next = () => inbox.listen(new AbortController().signal);
+  const submit = () => {
+    app.handle({
+      type: "briefing_submit",
+      briefing: { role: "Backend Engineer", seniority: "senior", topics: ["caching"] },
+    });
+    const id = app.focusedSession();
+    assert.ok(id);
+    return id;
+  };
+  return { clock, store, rounds, inbox, app, sent, next, submit };
+}
+
+describe("App", () => {
+  it("creates a session from the briefing form, shows its plan view and tells the model", async () => {
+    const { app, sent, next, submit } = setup();
+    const id = submit();
+    assert.deepEqual(await next(), { type: "briefing_submitted", sessionId: id });
+    const state = app.state();
+    assert.equal(state.current?.session.id, id);
+    assert.equal(state.view.name, "plan");
+    assert.equal(state.current?.briefing?.role, "Backend Engineer");
+    assert.equal(sent.at(-1)?.type, "state");
+  });
+
+  it("accepts a proposed plan and only then allows runnable rounds to be requested", async () => {
+    const { app, store, next, submit } = setup();
+    const id = submit();
+    await next();
+    store.savePlan(id, plan);
+    assert.throws(
+      () => app.handle({ type: "round_request", sessionId: id, round: 1 }),
+      /accept the plan/,
+    );
+    app.handle({ type: "plan_change", sessionId: id, request: "make it 20 minutes" });
+    assert.deepEqual(await next(), {
+      type: "plan_change_requested",
+      sessionId: id,
+      request: "make it 20 minutes",
+    });
+    app.handle({ type: "plan_accept", sessionId: id });
+    assert.equal((await next()).type, "plan_accepted");
+    assert.throws(
+      () => app.handle({ type: "plan_change", sessionId: id, request: "x" }),
+      /only a proposed plan/,
+    );
+    assert.throws(
+      () => app.handle({ type: "round_request", sessionId: id, round: 2 }),
+      /coding rounds are not available/,
+    );
+    assert.throws(
+      () => app.handle({ type: "round_request", sessionId: id, round: 3 }),
+      /no round 3/,
+    );
+    app.handle({ type: "round_request", sessionId: id, round: 1 });
+    assert.deepEqual(await next(), { type: "round_start_requested", sessionId: id, round: 1 });
+  });
+
+  it("routes spoken answers and the end button to the running round, and shows its transcript", async () => {
+    const { app, store, rounds, clock, submit } = setup();
+    assert.throws(() => app.handle({ type: "end_round" }), /no round is running/);
+    const id = submit();
+    store.savePlan(id, { ...plan, status: "accepted" });
+    const run = new RoundRun(
+      {
+        clock,
+        durationMs: 10 * 60_000,
+        stillWaitingMs: 90_000,
+        log: (event, elapsedMs) => store.appendEvent(id, 1, { ...event, elapsedMs }),
+      },
+      "questionnaire",
+      10,
+    );
+    rounds.start({ sessionId: id, round: 1, run });
+    run.say("How do you cache?", "question");
+    await clock.advance(30_000);
+    app.handle({
+      type: "answer",
+      text: "reddish cash in front of postgres",
+      alternatives: [{ text: "Redis cache in front of Postgres", confidence: 0.4 }],
+      speakingMs: 4000,
+    });
+    const answer = await run.listen(new AbortController().signal);
+    assert.equal(answer.type, "answer");
+    assert.ok(
+      answer.type === "answer" && answer.source === "speech" && answer.alternatives.length === 1,
+    );
+    const active = app.state().current?.active;
+    assert.equal(active?.questions, 1);
+    assert.deepEqual(active?.vocabulary, ["Redis"]);
+    assert.deepEqual(
+      active?.transcript.map((t) => [t.speaker, t.elapsedMs, t.speakingMs]),
+      [
+        ["interviewer", 0, undefined],
+        ["candidate", 30_000, 4000],
+      ],
+    );
+    app.handle({ type: "end_round" });
+    assert.equal((await run.listen(new AbortController().signal)).type, "ended_by_user");
+  });
+
+  it("reports listening while a listen call waits", async () => {
+    const { app, clock, inbox } = setup();
+    const pending = app.whileListening(() => inbox.listen(new AbortController().signal));
+    assert.equal(app.state().modelState, "listening");
+    await clock.advance(90_000);
+    await pending;
+    assert.equal(app.state().modelState, "working");
+  });
+});

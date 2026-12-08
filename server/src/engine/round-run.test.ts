@@ -4,6 +4,7 @@ import { FakeClock, settle } from "./fake-clock.ts";
 import { type RoundEventInput, RoundRun } from "./round-run.ts";
 
 const MINUTE = 60_000;
+const typed = (text: string) => ({ text, source: "text" as const, alternatives: [] });
 
 function setup(minutes = 10, stillWaitingMs = 90_000) {
   const clock = new FakeClock();
@@ -34,12 +35,12 @@ describe("RoundRun", () => {
   it("returns a queued answer immediately with the remaining time", async () => {
     const { clock, run, types } = setup(10);
     await clock.advance(MINUTE);
-    run.say("What is a hash map?");
-    run.submitAnswer("A key-value structure.");
+    run.say("What is a hash map?", "question");
+    run.submitAnswer(typed("A key-value structure."));
     const result = await run.listen(new AbortController().signal);
     assert.deepEqual(result, {
       type: "answer",
-      text: "A key-value structure.",
+      ...typed("A key-value structure."),
       remainingSeconds: 540,
     });
     assert.deepEqual(types(), ["round_started", "interviewer_said", "answer"]);
@@ -49,7 +50,7 @@ describe("RoundRun", () => {
     const { clock, run } = setup(10);
     const pending = run.listen(new AbortController().signal);
     await clock.advance(5_000);
-    run.submitAnswer("late thought");
+    run.submitAnswer(typed("late thought"));
     const result = await pending;
     assert.equal(result.type, "answer");
   });
@@ -90,8 +91,8 @@ describe("RoundRun", () => {
   it("marks answers after the deadline as late but still delivers them first", async () => {
     const { clock, run, events } = setup(1);
     await clock.advance(MINUTE + 5_000);
-    run.submitAnswer("final words");
-    assert.deepEqual(events.at(-1)?.event, { type: "answer", text: "final words", late: true });
+    run.submitAnswer(typed("final words"));
+    assert.deepEqual(events.at(-1)?.event, { type: "answer", late: true, ...typed("final words") });
     assert.equal((await run.listen(new AbortController().signal)).type, "answer");
     assert.equal((await run.listen(new AbortController().signal)).type, "time_up");
   });
@@ -103,8 +104,17 @@ describe("RoundRun", () => {
     await clock.advance(1_000);
     cancel.abort(new Error("user-cancel"));
     await assert.rejects(pending, /user-cancel/);
-    run.submitAnswer("still here");
+    run.submitAnswer(typed("still here"));
     assert.equal((await run.listen(new AbortController().signal)).type, "answer");
+  });
+
+  it("delivers the user ending the round, after answers already queued", async () => {
+    const { run, types } = setup(10);
+    run.submitAnswer(typed("one more thing"));
+    run.endByUser();
+    assert.equal((await run.listen(new AbortController().signal)).type, "answer");
+    assert.equal((await run.listen(new AbortController().signal)).type, "ended_by_user");
+    assert.deepEqual(types(), ["round_started", "answer", "ended_by_user"]);
   });
 
   it("stops the timer when the round ends", async () => {

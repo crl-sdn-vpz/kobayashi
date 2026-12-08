@@ -21,6 +21,9 @@ The first `say`: a one-sentence greeting, the format and length in one sentence,
 question. For example: "Hi, thanks for joining. This is a 20-minute round of technical questions on
 caching and data stores. To start: how would you decide what to cache in a read-heavy API?"
 
+Use `kind: "question"` for each main question's `say` and `kind: "follow_up"` for probes: the page
+counts questions and labels follow-ups.
+
 ## The loop
 
 After each answer, choose one:
@@ -40,8 +43,8 @@ After each answer, choose one:
 
 ## While you listen
 
-- `still_waiting` should not happen in text mode. If it does, call `listen` again. After two in a
-  row, say a short check-in ("Take your time; let me know when you're ready.").
+- `still_waiting`: the candidate is thinking or silent. Call `listen` again. After two in a row,
+  say a short check-in ("Take your time; let me know when you're ready.").
 - Note which answer supports which signal as you go: the verdict needs verbatim quotes.
 
 ## Ending

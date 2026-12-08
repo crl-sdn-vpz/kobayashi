@@ -1,8 +1,13 @@
 # Debrief format
 
-Give the debrief right after `round_end`, out of character. Be direct and specific, with no
-flattery and no hedging. Keep what the candidate said separate from what you infer. It must agree
-with the verdict, summary and practice advice saved in `round_end`.
+In voice mode the simulator page shows the debrief from what you pass to `round_end`:
+- `summary`: two or three sentences that lead with what decided the verdict and say what would
+  have changed it.
+- each signal's evidence `note` and signal `note`: why it counts, or what was missing.
+- `practiceAdvice`: three concrete items, as under PRACTICE below.
+
+In text mode, also give the full debrief below in the chat. Either way, be direct and specific,
+with no flattery and no hedging, and keep what the candidate said separate from what you infer.
 
 ```
 ROUND <n> · <TYPE> · <PASS | REJECTED>

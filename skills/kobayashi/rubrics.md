@@ -21,9 +21,11 @@ A signal is an observable behaviour the interviewer looks for in a round.
 
 ## Gathering evidence (during the round)
 
-- Evidence is the candidate's own words. Quote them verbatim from their answers in this round;
-  the server rejects quotes it cannot find in the log. Case and spacing don't matter. Skip words
-  with "...".
+- Evidence is the candidate's own words. Quote them verbatim from their answers in this round, as
+  transcribed (the answer's `text`, not its alternatives); the server rejects quotes it cannot
+  find in the log. Case and spacing don't matter. Skip words with "...".
+- When the transcript garbled a term, quote it as transcribed and give your reading in the note:
+  "heard as 'reddish cash': Redis cache". The meaning counts, not the transcription.
 - Quote the shortest span that proves the point, and add a note saying why it counts.
 - Your own lines are never evidence.
 

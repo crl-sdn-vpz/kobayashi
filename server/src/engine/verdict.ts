@@ -1,4 +1,4 @@
-import type { PlannedRound, StoredEvent, VerdictInput } from "../store/schemas.ts";
+import type { PlannedRound, StoredEvent, VerdictInput } from "@kobayashi/protocol";
 
 const normalize = (text: string) =>
   text.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim();

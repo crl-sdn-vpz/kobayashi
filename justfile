@@ -11,8 +11,9 @@ setup:
 # Everything that must pass before saying "done"
 check: fmt-check lint typecheck test build
 
-# Bundle the MCP server into server/dist/kobayashi.mjs (what the plugin runs)
+# Build the simulator page (ui/dist) and bundle the MCP server (server/dist/kobayashi.mjs)
 build:
+    pnpm --filter @kobayashi/ui build
     pnpm --filter @kobayashi/server build
 
 # Start Claude Code with this repo loaded as the Kobayashi plugin

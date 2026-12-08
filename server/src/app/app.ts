@@ -1,0 +1,232 @@
+import {
+  type ActiveRoundState,
+  type AppState,
+  type ClientMessage,
+  type CurrentSession,
+  RUNNABLE_ROUND_TYPES,
+  type ServerMessage,
+  type StoredEvent,
+  type TranscriptEntry,
+  type ViewName,
+} from "@kobayashi/protocol";
+import type { ActiveRounds } from "../engine/active-rounds.ts";
+import type { Inbox } from "../engine/inbox.ts";
+import { KobayashiError } from "../errors.ts";
+import type { SessionStore } from "../store/session-store.ts";
+
+/** Where the page is pointed: the session it shows and the view the server last asked for. */
+interface Focus {
+  sessionId: string | null;
+  view: ViewName;
+  round: number | null;
+  seq: number;
+}
+
+export interface AppOptions {
+  store: SessionStore;
+  rounds: ActiveRounds;
+  inbox: Inbox;
+  /** Sends a message to every connected page. */
+  broadcast: (message: ServerMessage) => void;
+}
+
+/**
+ * Glue between the model's tools, the store and the simulator page: builds the page's state,
+ * publishes it after every change, and turns page actions into events for `listen`.
+ */
+export class App {
+  readonly #opts: AppOptions;
+  #focus: Focus = { sessionId: null, view: "briefing", round: null, seq: 0 };
+  #listening = 0;
+  #spoken = 0;
+
+  constructor(opts: AppOptions) {
+    this.#opts = opts;
+  }
+
+  /** Points the page at a session and view, and publishes. */
+  show(view: ViewName, sessionId: string | null, round: number | null = null): void {
+    this.#focus = { sessionId, view, round, seq: this.#focus.seq + 1 };
+    this.publish();
+  }
+
+  /** The page's current session, if it shows one. */
+  focusedSession(): string | null {
+    return this.#focus.sessionId;
+  }
+
+  publish(): void {
+    this.#opts.broadcast({ type: "state", state: this.state() });
+  }
+
+  speak(text: string): void {
+    this.#spoken += 1;
+    this.#opts.broadcast({ type: "speak", id: this.#spoken, text });
+  }
+
+  /** Wraps a `listen` call so the page can show that the interviewer is waiting for the user. */
+  async whileListening<T>(wait: () => Promise<T>): Promise<T> {
+    this.#listening += 1;
+    this.publish();
+    try {
+      return await wait();
+    } finally {
+      this.#listening -= 1;
+      this.publish();
+    }
+  }
+
+  handle(message: ClientMessage): void {
+    const { store, rounds, inbox } = this.#opts;
+    switch (message.type) {
+      case "briefing_submit": {
+        const session = store.create(message.briefing);
+        this.show("plan", session.id);
+        inbox.push({ type: "briefing_submitted", sessionId: session.id });
+        return;
+      }
+      case "open_session": {
+        store.session(message.sessionId);
+        this.show("plan", message.sessionId);
+        inbox.push({ type: "session_opened", sessionId: message.sessionId });
+        return;
+      }
+      case "plan_accept": {
+        store.acceptPlan(message.sessionId);
+        this.publish();
+        inbox.push({ type: "plan_accepted", sessionId: message.sessionId });
+        return;
+      }
+      case "plan_change": {
+        if (store.plan(message.sessionId)?.status !== "proposed") {
+          throw new KobayashiError("only a proposed plan can be changed");
+        }
+        inbox.push({
+          type: "plan_change_requested",
+          sessionId: message.sessionId,
+          request: message.request,
+        });
+        return;
+      }
+      case "round_request": {
+        this.#checkRoundRequest(message.sessionId, message.round);
+        inbox.push({
+          type: "round_start_requested",
+          sessionId: message.sessionId,
+          round: message.round,
+        });
+        return;
+      }
+      case "answer": {
+        const active = rounds.current();
+        if (!active) throw new KobayashiError("no round is running");
+        active.run.submitAnswer({
+          text: message.text,
+          source: "speech",
+          alternatives: message.alternatives,
+          speakingMs: message.speakingMs,
+        });
+        this.publish();
+        return;
+      }
+      case "end_round": {
+        const active = rounds.current();
+        if (!active) throw new KobayashiError("no round is running");
+        active.run.endByUser();
+        this.publish();
+        return;
+      }
+    }
+  }
+
+  state(): AppState {
+    const { store } = this.#opts;
+    return {
+      modelState: this.#listening > 0 ? "listening" : "working",
+      sessions: store.list().map((s) => {
+        const states = store.roundStates(s.id);
+        return {
+          ...s,
+          rounds: { planned: states.length, done: states.filter((r) => r === "done").length },
+        };
+      }),
+      current: this.#focus.sessionId ? this.#current(this.#focus.sessionId) : null,
+      view: { name: this.#focus.view, round: this.#focus.round, seq: this.#focus.seq },
+    };
+  }
+
+  #current(sessionId: string): CurrentSession {
+    const { store, rounds } = this.#opts;
+    const plan = store.plan(sessionId);
+    const active = rounds.current();
+    return {
+      session: store.session(sessionId),
+      briefing: store.briefing(sessionId),
+      researchSaved: store.readText(sessionId, "research.md") !== null,
+      plan,
+      rounds: store.roundStates(sessionId).map((state, i) => ({
+        round: i + 1,
+        state,
+        verdict: state === "done" ? store.verdict(sessionId, i + 1) : null,
+      })),
+      active:
+        active && active.sessionId === sessionId
+          ? this.#activeRound(sessionId, active.round)
+          : null,
+    };
+  }
+
+  #activeRound(sessionId: string, round: number): ActiveRoundState | null {
+    const { store, rounds } = this.#opts;
+    const planned = store.plan(sessionId)?.rounds[round - 1];
+    const active = rounds.find(sessionId, round);
+    if (!planned || !active) return null;
+    const events = store.events(sessionId, round);
+    const lastStart = events.findLastIndex((e) => e.type === "round_started");
+    const transcript = events.slice(lastStart).flatMap(toTranscript);
+    return {
+      round,
+      type: planned.type,
+      title: planned.title,
+      minutes: planned.minutes,
+      remainingMs: active.run.remainingMs(),
+      questions: transcript.filter((t) => t.kind === "question").length,
+      vocabulary: planned.vocabulary ?? [],
+      transcript,
+    };
+  }
+
+  #checkRoundRequest(sessionId: string, round: number): void {
+    const { store, rounds } = this.#opts;
+    const plan = store.plan(sessionId);
+    const planned = plan?.rounds[round - 1];
+    if (!plan || !planned) throw new KobayashiError(`there is no round ${round} in this plan`);
+    if (plan.status !== "accepted")
+      throw new KobayashiError("accept the plan before starting a round");
+    if (!RUNNABLE_ROUND_TYPES.includes(planned.type)) {
+      throw new KobayashiError(`${planned.type} rounds are not available yet`);
+    }
+    if (store.roundStates(sessionId)[round - 1] === "done")
+      throw new KobayashiError(`round ${round} is already done`);
+    if (rounds.current()) throw new KobayashiError("another round is running");
+  }
+}
+
+function toTranscript(event: StoredEvent): TranscriptEntry[] {
+  if (event.type === "interviewer_said" && typeof event.text === "string") {
+    const kind = event.kind === "question" || event.kind === "follow_up" ? event.kind : "other";
+    return [{ speaker: "interviewer", text: event.text, elapsedMs: event.elapsedMs, kind }];
+  }
+  if (event.type === "answer" && typeof event.text === "string") {
+    const speakingMs = typeof event.speakingMs === "number" ? event.speakingMs : undefined;
+    return [
+      {
+        speaker: "candidate",
+        text: event.text,
+        elapsedMs: event.elapsedMs,
+        ...(speakingMs ? { speakingMs } : {}),
+      },
+    ];
+  }
+  return [];
+}

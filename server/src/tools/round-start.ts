@@ -1,31 +1,40 @@
+import { sessionIdSchema } from "@kobayashi/protocol";
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import { RoundRun } from "../engine/round-run.ts";
 import { KobayashiError } from "../errors.ts";
-import { sessionIdSchema } from "../store/schemas.ts";
-import { respond, roundNumberSchema, type ToolDeps } from "./context.ts";
+import { ensurePage, respond, roundNumberSchema, type ToolDeps } from "./context.ts";
 
-export function registerRoundStart(
-  server: McpServer,
-  { store, rounds, clock, stillWaitingMs }: ToolDeps,
-): void {
+export function registerRoundStart(server: McpServer, deps: ToolDeps): void {
+  const { store, rounds, app, page, clock, stillWaitingMs } = deps;
   server.registerTool(
     "round_start",
     {
       title: "Start round",
       description:
-        "Start a planned round: the server starts its timer and logs everything from here. Then loop say -> listen until time_up or the round is complete, and finish with round_end.",
-      inputSchema: z.object({ sessionId: sessionIdSchema, round: roundNumberSchema }),
+        "Start a planned round: the server starts its timer, shows the round in the simulator page (voice mode) and logs everything from here. Then loop say -> listen until time_up, ended_by_user or the round is complete, and finish with round_end.",
+      inputSchema: z.object({
+        sessionId: sessionIdSchema,
+        round: roundNumberSchema,
+        mode: z
+          .enum(["voice", "text"])
+          .default("voice")
+          .describe("voice: in the simulator page; text: in this chat, when the user asked for it"),
+      }),
     },
-    ({ sessionId, round }) =>
-      respond(() => {
-        const planned = store.plan(sessionId)?.rounds[round - 1];
-        if (!planned)
+    ({ sessionId, round, mode }) =>
+      respond(async () => {
+        const plan = store.plan(sessionId);
+        const planned = plan?.rounds[round - 1];
+        if (!plan || !planned)
           throw new KobayashiError(`session ${sessionId} has no planned round ${round}`);
+        if (plan.status !== "accepted")
+          throw new KobayashiError("the plan is still proposed; the user must accept it");
         if (store.roundStates(sessionId)[round - 1] === "done") {
           throw new KobayashiError(`round ${round} already has a verdict`);
         }
         rounds.ensureIdle();
+        const pageInfo = mode === "voice" ? await ensurePage(page) : null;
         const run = new RoundRun(
           {
             clock,
@@ -38,7 +47,14 @@ export function registerRoundStart(
         );
         rounds.start({ sessionId, round, run });
         store.setStatus(sessionId, "in_progress");
-        return { round, ...planned, remainingSeconds: run.remainingSeconds() };
+        app.show("round", sessionId, round);
+        return {
+          round,
+          ...planned,
+          remainingSeconds: run.remainingSeconds(),
+          mode,
+          page: pageInfo,
+        };
       }),
   );
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { PlannedRound, StoredEvent, VerdictInput } from "../store/schemas.ts";
+import type { PlannedRound, StoredEvent, VerdictInput } from "@kobayashi/protocol";
 import { checkVerdict } from "./verdict.ts";
 
 const round: PlannedRound = {

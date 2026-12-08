@@ -1,16 +1,21 @@
 import type { McpServer } from "@modelcontextprotocol/server";
-import { briefingSchema } from "../store/schemas.ts";
+import { briefingSchema } from "@kobayashi/protocol";
 import { respond, type ToolDeps } from "./context.ts";
 
-export function registerSessionCreate(server: McpServer, { store }: ToolDeps): void {
+export function registerSessionCreate(server: McpServer, { store, app }: ToolDeps): void {
   server.registerTool(
     "session_create",
     {
       title: "Create session",
       description:
-        "Create a Kobayashi interview session from the user's briefing. Needs a job description or at least one topic.",
+        "Create a session from a briefing given in the chat (text mode). In the simulator page, the page creates it.",
       inputSchema: briefingSchema,
     },
-    (briefing) => respond(() => store.create(briefing)),
+    (briefing) =>
+      respond(() => {
+        const session = store.create(briefing);
+        app.show("plan", session.id);
+        return session;
+      }),
   );
 }

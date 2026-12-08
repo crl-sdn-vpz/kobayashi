@@ -1,10 +1,10 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { checkVerdict } from "../engine/verdict.ts";
 import { KobayashiError } from "../errors.ts";
-import { sessionIdSchema, verdictInputSchema } from "../store/schemas.ts";
+import { sessionIdSchema, verdictInputSchema } from "@kobayashi/protocol";
 import { respond, roundNumberSchema, type ToolDeps } from "./context.ts";
 
-export function registerRoundEnd(server: McpServer, { store, rounds }: ToolDeps): void {
+export function registerRoundEnd(server: McpServer, { store, rounds, app }: ToolDeps): void {
   server.registerTool(
     "round_end",
     {
@@ -58,6 +58,7 @@ export function registerRoundEnd(server: McpServer, { store, rounds }: ToolDeps)
         const states = store.roundStates(sessionId);
         const complete = states.every((s) => s === "done");
         store.setStatus(sessionId, complete ? "complete" : "in_progress");
+        app.show("debrief", sessionId, round);
         const next = states.indexOf("not_started");
         return { saved: path, verdict: input.verdict, nextRound: next >= 0 ? next + 1 : null };
       }),

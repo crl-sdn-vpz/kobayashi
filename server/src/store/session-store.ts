@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { KobayashiError } from "../errors.ts";
 import {
   type Briefing,
+  briefingSchema,
   type Plan,
   planSchema,
   SESSION_ID,
@@ -18,7 +19,8 @@ import {
   type StoredEvent,
   sessionSchema,
   storedEventSchema,
-} from "./schemas.ts";
+  type VerdictFile,
+} from "@kobayashi/protocol";
 
 export type RoundState = "not_started" | "started" | "done";
 
@@ -57,6 +59,7 @@ export class SessionStore {
     mkdirSync(join(dir, "resources"), { recursive: true });
     writeJson(join(dir, "session.json"), session);
     writeFileSync(join(dir, "briefing.md"), renderBriefing(briefing));
+    writeJson(join(dir, "briefing.json"), briefing);
     if (briefing.links?.length)
       writeFileSync(join(dir, "resources", "links.md"), renderLinks("Links", briefing.links));
     return session;
@@ -84,6 +87,12 @@ export class SessionStore {
     writeJson(join(this.#dir(id), "session.json"), { ...this.session(id), status });
   }
 
+  /** The briefing as submitted; null for sessions from before briefing.json existed. */
+  briefing(id: string): Briefing | null {
+    const path = join(this.#dir(id), "briefing.json");
+    return existsSync(path) ? briefingSchema.parse(JSON.parse(readFileSync(path, "utf8"))) : null;
+  }
+
   readText(id: string, file: "briefing.md" | "research.md"): string | null {
     const path = join(this.#dir(id), file);
     return existsSync(path) ? readFileSync(path, "utf8") : null;
@@ -108,8 +117,17 @@ export class SessionStore {
       throw new KobayashiError(`the plan is locked: round ${started + 1} has already started`);
     const path = join(this.#dir(id), "plan.json");
     writeJson(path, plan);
-    this.setStatus(id, "planned");
+    this.setStatus(id, plan.status === "accepted" ? "planned" : "briefed");
     return path;
+  }
+
+  /** The user accepted the proposed plan. */
+  acceptPlan(id: string): void {
+    const plan = this.plan(id);
+    if (!plan) throw new KobayashiError(`session ${id} has no plan yet`);
+    if (plan.status === "accepted") return;
+    writeJson(join(this.#dir(id), "plan.json"), { ...plan, status: "accepted" });
+    this.setStatus(id, "planned");
   }
 
   /** State of each planned round, in plan order. */
@@ -152,12 +170,12 @@ export class SessionStore {
       .map((line) => storedEventSchema.parse(JSON.parse(line)));
   }
 
-  verdict(id: string, round: number): unknown {
+  verdict(id: string, round: number): VerdictFile | null {
     const path = join(this.roundDir(id, round), "verdict.json");
-    return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null;
+    return existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as VerdictFile) : null;
   }
 
-  saveVerdict(id: string, round: number, verdict: unknown): string {
+  saveVerdict(id: string, round: number, verdict: VerdictFile): string {
     const path = join(this.roundDir(id, round), "verdict.json");
     if (existsSync(path)) throw new KobayashiError(`round ${round} already has a verdict`);
     writeJson(path, verdict);
