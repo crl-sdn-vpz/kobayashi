@@ -10,6 +10,8 @@ of truth for scope and decisions; read it before starting a milestone. Spike fin
 - `server/`: local MCP server. MCP over stdio to the host; HTTP + WebSocket to the UI. Owns sessions,
   timers, the event log and storage. `src/tools/` one file per MCP tool, `src/engine/` round engine,
   `src/store/` session files.
+- `presets/`: preset loops, one folder each (`preset.json`, docs/adr/0005), loaded by the server at
+  startup; their scripts reach Claude only.
 - `ui/`: localhost simulator page. React + Vite; Monaco (M3), Excalidraw (M4).
 - The model never runs inside Kobayashi: no API key, no model calls. A round is `say` then `listen`;
   the model never polls and never tracks time.

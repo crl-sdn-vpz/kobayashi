@@ -385,6 +385,26 @@ export const strings = {
     loopHelp:
       "A fresh copy of this session with the same plan: no new planning, so no tokens until you start a round.",
   },
+  presets: {
+    title: "contents",
+    lead: "Loops already designed, by people or by AI. Pick one and Kobi follows its script: fixed questions, free follow-ups. It only judges your answers.",
+    filter: "Filter presets",
+    all: "all",
+    search: "search presets",
+    none: "nothing here yet. try another filter.",
+    rounds: (n: number) => `${n} ${n === 1 ? "round" : "rounds"}`,
+    by: (a: { kind: "human" | "ai"; checked: string | null }) =>
+      a.kind === "human" ? "by a human" : a.checked ? "by AI, checked" : "by AI",
+    byLine: (a: { kind: "human" | "ai"; name: string; checked: string | null }) =>
+      `${a.kind === "human" ? `Written by ${a.name}` : `Drafted by ${a.name} (AI)`}${a.checked ? ` · checked ${a.checked}` : " · not checked by a person yet"}`,
+    preview: "— PREVIEW —",
+    scripted: (n: number) => `${n} fixed ${n === 1 ? "question" : "questions"}`,
+    scriptNote:
+      "Questions stay hidden until the round. Coding problems are written for you when you start.",
+    company: "practising for a company? (optional)",
+    use: "use this loop →",
+    kobi: "pick one. I'll stick to the script.",
+  },
   warmup: {
     title: "one round. fifteen minutes.",
     lead: "No job post, no prep. Pick what to practise and Kobi runs a short round on it. The verdict counts all the same.",

@@ -12,9 +12,11 @@ import {
   type IntegrityReport,
   type LineRange,
   lineRangeSchema,
+  PACES,
   type Pace,
   type Plan,
   type Prep,
+  type Preset,
   type Problem,
   type ProjectFile,
   projectFilesSchema,
@@ -141,6 +143,13 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
     /** Start this round of the copy straight away. */
     round: z.number().int().min(1).optional(),
   }),
+  /** Start a session from a preset: its plan is accepted as it is, with no planning by Claude. */
+  z.object({
+    type: z.literal("preset_use"),
+    presetId: z.string().min(1).max(100),
+    pace: z.enum(PACES),
+    company: z.string().trim().min(1).max(200).optional(),
+  }),
   z.object({
     type: z.literal("archive_session"),
     sessionId: sessionIdSchema,
@@ -237,6 +246,10 @@ export interface CodingState {
   project: ProjectState | null;
 }
 
+export interface PresetSummary extends Omit<Preset, "rounds"> {
+  rounds: { type: RoundType; title: string; minutes: number; scripted: number }[];
+}
+
 export interface SessionSummary extends Session {
   rounds: { planned: number; done: number };
   /** The verdict of the last round finished, null before any. */
@@ -305,6 +318,8 @@ export interface AppState {
   /** Started by the kobayashi command: ending the session stops Claude and the server. */
   appMode: boolean;
   sessions: SessionSummary[];
+  /** Loops designed ahead (docs/adr/0005), without their scripts: questions stay a surprise. */
+  presets: PresetSummary[];
   current: CurrentSession | null;
   /** The view the server asks the page to show; `seq` grows each time it asks. */
   view: { name: ViewName; round: number | null; seq: number };

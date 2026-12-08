@@ -8,6 +8,7 @@ import {
   KITS_DIR,
   KOBAYASHI_HOME,
   OPEN_BROWSER,
+  PRESETS_DIR,
   UI_DIR,
   UI_PORT,
   UI_TOKEN,
@@ -15,6 +16,7 @@ import {
 import { ActiveRounds } from "./engine/active-rounds.ts";
 import { systemClock } from "./engine/clock.ts";
 import { Inbox } from "./engine/inbox.ts";
+import { loadPresets } from "./presets.ts";
 import { SessionStore } from "./store/session-store.ts";
 import type { ToolDeps } from "./tools/context.ts";
 import { registerListen } from "./tools/listen.ts";
@@ -55,6 +57,7 @@ app = new App({
   appMode: APP_MODE,
   challenges,
   hostPreview: (html) => ui.hostPreview(html),
+  presets: loadPresets(PRESETS_DIR),
 });
 
 /**

@@ -1,0 +1,158 @@
+{
+  "id": "python-fintech-backend",
+  "version": 1,
+  "title": "Fintech backend, mid-level",
+  "summary": "A payments-flavoured backend loop: Python depth, a FastAPI pairing round, and the design of a payouts system.",
+  "author": { "kind": "ai", "name": "Claude", "checked": null },
+  "tags": ["backend", "python", "fastapi", "system design"],
+  "role": "Backend Engineer",
+  "seniority": "mid",
+  "rounds": [
+    {
+      "type": "questionnaire",
+      "title": "Python depth",
+      "minutes": 30,
+      "focus": "Python's data model, typing, concurrency and the trade-offs that matter in a payments backend",
+      "signals": [
+        {
+          "id": "money-correctness",
+          "description": "Represents money exactly (integer minor units or Decimal) and explains why floats fail",
+          "mustHave": true
+        },
+        {
+          "id": "concurrency-model",
+          "description": "Explains what async buys and costs compared with threads and processes, and when each fits",
+          "mustHave": true
+        },
+        {
+          "id": "typing",
+          "description": "Uses type hints and validation (Pydantic) to make bad data fail early",
+          "mustHave": false
+        }
+      ],
+      "script": [
+        {
+          "question": "How would you represent an amount of money in Python, and what goes wrong with the obvious choice?",
+          "notes": "Floats: 0.1 + 0.2. Integer cents or Decimal with an explicit context and rounding mode. Currency stored alongside the amount."
+        },
+        {
+          "question": "A FastAPI endpoint calls a slow external API. Should the endpoint be async, and what happens if you call a blocking client inside an async function?",
+          "notes": "Async helps waiting on I/O. A blocking call inside async blocks the event loop for every request. Use an async client, or a sync endpoint run in the threadpool."
+        },
+        {
+          "question": "What does the GIL change for a CPU-heavy job, like recomputing balances for a million accounts?",
+          "notes": "Threads don't run Python bytecode in parallel. Use processes, a job queue, or push the work to the database. Mentions free-threaded builds as newer and optional at best."
+        },
+        {
+          "question": "How do you stop the same payment request from being processed twice when a client retries?",
+          "notes": "Idempotency key stored with the result, unique constraint, return the first result on retry; transaction boundaries."
+        }
+      ],
+      "vocabulary": [
+        "Decimal",
+        "cents",
+        "float",
+        "asyncio",
+        "async",
+        "await",
+        "event loop",
+        "GIL",
+        "threads",
+        "multiprocessing",
+        "Pydantic",
+        "type hints",
+        "idempotency key",
+        "transaction",
+        "FastAPI",
+        "httpx"
+      ]
+    },
+    {
+      "type": "coding",
+      "title": "Pairing: a small ledger API",
+      "minutes": 45,
+      "focus": "A FastAPI service that moves money between accounts: validation, error codes, and not processing the same request twice",
+      "stack": "python",
+      "signals": [
+        {
+          "id": "correct-transfers",
+          "description": "Moves money correctly and refuses overdrafts with a clear error",
+          "mustHave": true
+        },
+        {
+          "id": "idempotency",
+          "description": "Handles a repeated request without moving money twice",
+          "mustHave": true
+        },
+        {
+          "id": "talks-through",
+          "description": "Explains decisions and checks them with tests while coding",
+          "mustHave": false
+        }
+      ],
+      "vocabulary": [
+        "FastAPI",
+        "Pydantic",
+        "BaseModel",
+        "HTTPException",
+        "status code",
+        "409",
+        "422",
+        "idempotency key",
+        "header",
+        "TestClient",
+        "pytest"
+      ]
+    },
+    {
+      "type": "whiteboard",
+      "title": "Design: daily payouts",
+      "minutes": 60,
+      "focus": "Designing a system that pays out merchant balances every day: correctness, retries, reconciliation and scale",
+      "signals": [
+        {
+          "id": "ledger-design",
+          "description": "Keeps an append-only ledger as the source of truth for balances",
+          "mustHave": true
+        },
+        {
+          "id": "failure-handling",
+          "description": "Handles failed and repeated payouts with idempotency and retries, and reconciles with the bank",
+          "mustHave": true
+        },
+        {
+          "id": "scale",
+          "description": "Estimates volume and batches or partitions the work to fit the payout window",
+          "mustHave": false
+        }
+      ],
+      "script": [
+        {
+          "question": "Design a system that pays every merchant their balance once a day, through a bank's payout API. We have forty thousand merchants today. Start with what you'd ask me.",
+          "notes": "Clarify: schedule, currencies, minimum amounts, bank API limits and failure modes. Ledger entries for balance, a payout job that snapshots balances, idempotent payout requests, status tracking, webhook or polling for results, reconciliation against bank statements, alerting."
+        },
+        {
+          "question": "The bank times out on one payout. You don't know if the money left. What does your system do?",
+          "notes": "Never blindly retry without an idempotency key; query status, mark as unknown, reconcile; hold the ledger entry until confirmed."
+        }
+      ],
+      "vocabulary": [
+        "ledger",
+        "double-entry",
+        "append-only",
+        "idempotency",
+        "retry",
+        "backoff",
+        "reconciliation",
+        "webhook",
+        "batch",
+        "queue",
+        "partition",
+        "cron",
+        "timeout",
+        "exactly once",
+        "outbox"
+      ]
+    }
+  ]
+}

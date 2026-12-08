@@ -4,10 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import type { Plan, ServerMessage } from "@kobayashi/protocol";
+import { PRESETS_DIR } from "../config.ts";
 import { ActiveRounds } from "../engine/active-rounds.ts";
 import { FakeClock } from "../engine/fake-clock.ts";
 import { Inbox } from "../engine/inbox.ts";
 import { RoundRun } from "../engine/round-run.ts";
+import { loadPresets } from "../presets.ts";
 import { SessionStore } from "../store/session-store.ts";
 import { paceStats } from "../tools/round-end.ts";
 import { App } from "./app.ts";
@@ -187,6 +189,31 @@ describe("App", () => {
     );
     rounds.start({ sessionId: id, round: 1, run });
     assert.throws(() => app.handle({ type: "end_session" }), /end the round/);
+  });
+
+  it("starts a session from a preset, accepted, and keeps its script from the page", async () => {
+    const presets = loadPresets(PRESETS_DIR);
+    const preset = presets.find((p) => p.rounds[0]?.script);
+    assert.ok(preset);
+    const store = new SessionStore(home);
+    const inbox = new Inbox(new FakeClock());
+    const app = new App({ store, rounds: new ActiveRounds(), inbox, broadcast: () => {}, presets });
+    assert.equal(app.state().presets.length, presets.length);
+    app.handle({ type: "preset_use", presetId: preset.id, pace: "realistic" });
+    const id = app.focusedSession() ?? "";
+    assert.deepEqual(await inbox.listen(new AbortController().signal), {
+      type: "plan_accepted",
+      sessionId: id,
+    });
+    assert.equal(store.plan(id)?.rounds[0]?.script?.length, preset.rounds[0]?.script?.length);
+    assert.deepEqual(store.plan(id)?.preset, { id: preset.id, version: preset.version });
+    const page = app.state().current?.plan;
+    assert.equal(page?.status, "accepted");
+    assert.ok(!JSON.stringify(page).includes("notes"));
+    assert.throws(
+      () => app.handle({ type: "preset_use", presetId: "nope", pace: "relaxed" }),
+      /no preset/,
+    );
   });
 
   it("archives and restores a session without waking Claude", () => {

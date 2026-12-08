@@ -45,7 +45,7 @@ call `listen` again. React to what it returns:
 | --- | --- |
 | `briefing_submitted` | `session_load` it. Read every file in `studyMaterial` (the user's uploads): plan with it, and draw prep tips from it. If a company is named and `researchCopied` is false, research it (`research.md`) and `research_save`; when true, the session started over from an earlier one and its research is already loaded, so do not search again. Then plan (below) and `plan_save` as `proposed`. A quick warm-up (`warmup` in the briefing) skips research and gets one round of at most 15 minutes on its topics. |
 | `plan_change_requested` | Revise the plan as asked (keep what they did not mention) and `plan_save` as `proposed` again. |
-| `plan_accepted` | `prep_save` round 1 (see Prep below). Then, for every coding round with a `stack`, write its problem and `challenge_save` it (`challenges.md`), one round at a time. The user starts rounds from the page. |
+| `plan_accepted` | A session you have not loaded yet started from a preset (its plan has `preset`): `session_load` it first, and never change its plan. `prep_save` round 1 (see Prep below). Then, for every coding round with a `stack`, write its problem and `challenge_save` it (`challenges.md`), one round at a time. The user starts rounds from the page. |
 | `session_opened` | `session_load` it. No plan yet: plan it. A round started without a verdict was interrupted: offer, in the chat, to decide it from the log with `round_end`, or let them restart it from the page. |
 | `round_start_requested` | Read `interviewer.md` and `rounds/<type>.md`, call `round_start`, then `say` the opening line. The session may be a practice copy the page made (same plan, no planning needed): `round_start` has what you need. |
 | `session_ended` | The user ended the session in the page. One chat line: "Kobayashi session ended. Say "continue Kobayashi" to pick it up again." Then stop: no more tool calls, and do not call `listen`. |
@@ -99,6 +99,13 @@ those main questions word for word, in the same order (and reuse `previousProble
 Follow-ups react to the new answers, as always. An empty list means the earlier session never ran
 this round: choose new questions. If it returns `avoid`, the user is retrying with a new problem:
 choose questions and a problem unlike those listed.
+
+If the round has a `script` (a preset: a loop a person or a checked AI designed), the script is the
+interview: ask its questions as written, in order, each as a main question (`kind: question`).
+Follow up on the answers as freely as always, but add no main question of your own, and reword a
+script question only to fix how it sounds aloud. Each question's `notes` are for you: judge with
+them and the round's signals, and never read them out or hint at them. If time runs short, stop at
+the question you reached; unasked questions count as not probed, not as failed.
 
 Any `listen` result can carry `integrity`: what the page noticed since the last one (left the
 page, pasted code, typed far faster than a hand types). It is reported, never enforced, and never

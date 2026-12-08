@@ -1,0 +1,51 @@
+{
+  "id": "node-api-warmup",
+  "version": 1,
+  "title": "Node API in 45",
+  "summary": "One pairing round: build a small Express API with validation and errors, the way many backend screens run.",
+  "author": { "kind": "ai", "name": "Claude", "checked": null },
+  "tags": ["backend", "node", "express"],
+  "role": "Backend Engineer",
+  "seniority": "mid",
+  "rounds": [
+    {
+      "type": "coding",
+      "title": "Pairing: a small Express API",
+      "minutes": 45,
+      "focus": "HTTP endpoints in Express 5: routing, validating input, status codes and errors, in-memory data",
+      "stack": "express",
+      "signals": [
+        {
+          "id": "http-semantics",
+          "description": "Uses methods and status codes correctly (201, 400, 404, 409) and returns consistent error bodies",
+          "mustHave": true
+        },
+        {
+          "id": "validation",
+          "description": "Validates input at the boundary and never trusts the request body",
+          "mustHave": true
+        },
+        {
+          "id": "tests-as-feedback",
+          "description": "Runs the tests and the script to check work instead of guessing",
+          "mustHave": false
+        }
+      ],
+      "vocabulary": [
+        "Express",
+        "router",
+        "middleware",
+        "req.body",
+        "res.status",
+        "201 Created",
+        "400 Bad Request",
+        "404 Not Found",
+        "409 Conflict",
+        "validation",
+        "JSON",
+        "idempotent",
+        "fetch"
+      ]
+    }
+  ]
+}

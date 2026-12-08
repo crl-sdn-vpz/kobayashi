@@ -9,6 +9,7 @@ import { BriefingView } from "./views/Briefing.tsx";
 import { DebriefView } from "./views/Debrief.tsx";
 import { HomeView } from "./views/Home.tsx";
 import { LobbyView } from "./views/Lobby.tsx";
+import { PresetsView } from "./views/Presets.tsx";
 import { PlanView } from "./views/Plan.tsx";
 import { RoundView } from "./views/Round.tsx";
 
@@ -19,7 +20,7 @@ export function App() {
   const [debriefRound, setDebriefRound] = useState<number | null>(null);
   // On the briefing view: the home page (null), the warm-up, or the brief (empty or from a session).
   const [brief, setBrief] = useState<
-    { kind: "brief"; from: SessionSummary | null } | { kind: "warmup" } | null
+    { kind: "brief"; from: SessionSummary | null } | { kind: "warmup" } | { kind: "presets" } | null
   >(null);
   // The round about to start: the lobby checks the microphone, then sends the request.
   const [lobby, setLobby] = useState<{ round: number; message: ClientMessage } | null>(null);
@@ -115,6 +116,8 @@ export function App() {
         startWith={startWith}
       />
     );
+  } else if (brief?.kind === "presets") {
+    body = <PresetsView presets={state?.presets ?? []} send={send} onBack={() => setBrief(null)} />;
   } else if (brief?.kind === "warmup") {
     body = <WarmupView send={send} onBack={() => setBrief(null)} />;
   } else if (brief) {
@@ -132,6 +135,10 @@ export function App() {
         }}
         onWarmup={() => {
           setBrief({ kind: "warmup" });
+          window.scrollTo({ top: 0 });
+        }}
+        onPresets={() => {
+          setBrief({ kind: "presets" });
           window.scrollTo({ top: 0 });
         }}
       />

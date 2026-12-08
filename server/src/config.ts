@@ -24,6 +24,9 @@ export const KITS_DIR = fileURLToPath(new URL("../../kits/", import.meta.url));
 /** Hand-written challenges: models for Claude, the fallback, and fixtures for the checks. */
 export const EXAMPLES_DIR = fileURLToPath(new URL("../../challenges/examples/", import.meta.url));
 
+/** Preset loops, one folder each (docs/adr/0005). */
+export const PRESETS_DIR = fileURLToPath(new URL("../../presets/", import.meta.url));
+
 /** Started by the kobayashi launcher: ending the session in the page also stops Claude. */
 export const APP_MODE = process.env.KOBAYASHI_APP === "1";
 

@@ -2014,3 +2014,98 @@ span.btn.working-line {
   flex-wrap: wrap;
   gap: 28px;
 }
+
+/* Presets: a zine's contents page */
+.presets-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+}
+.presets-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 48px;
+}
+.presets-filter {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  flex-direction: row;
+}
+.contents {
+  flex: 3 1 560px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.contents li {
+  border-bottom: 3px dotted var(--primary);
+}
+.contents button {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  padding: 16px 6px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  color: var(--ink);
+  transition: translate 0.15s;
+}
+.contents button:hover,
+.contents button[aria-pressed="true"] {
+  translate: 8px 0;
+}
+.contents button[aria-pressed="true"] {
+  background: var(--highlight);
+}
+.contents-n {
+  width: 56px;
+  font-family: var(--headline);
+  font-size: 34px;
+  color: var(--primary);
+}
+.contents-what {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 15px;
+}
+.contents-what b {
+  font-family: var(--headline);
+  font-weight: 400;
+  font-size: 26px;
+  color: var(--primary);
+}
+.contents-by {
+  font-family: var(--hand);
+  font-weight: 700;
+  font-size: 22px;
+  color: var(--red);
+}
+.preview {
+  flex: 2 1 340px;
+  padding: 22px 24px;
+  rotate: 1.5deg;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.preview p {
+  margin: 0;
+}
+.preview .btn.primary {
+  align-self: flex-start;
+}
+.preview-rounds {
+  margin: 0;
+  padding-left: 22px;
+  line-height: 1.7;
+}
+.presets .brief-kobi {
+  top: 120px;
+}

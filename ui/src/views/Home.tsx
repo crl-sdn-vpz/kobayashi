@@ -18,10 +18,11 @@ interface HomeProps {
   /** Opens the brief, empty or filled from a saved session's briefing. */
   onBrief: (from: SessionSummary | null) => void;
   onWarmup: () => void;
+  onPresets: () => void;
 }
 
 /** The first page: where you left off, three ways in, and every session as a ticket stub. */
-export function HomeView({ state, connected, send, onBrief, onWarmup }: HomeProps) {
+export function HomeView({ state, connected, send, onBrief, onWarmup, onPresets }: HomeProps) {
   const stubs = useMemo(() => toStubs(state?.sessions ?? []), [state?.sessions]);
   const [query, setQuery] = useState("");
   const [showArchive, setShowArchive] = useState(false);
@@ -118,6 +119,7 @@ export function HomeView({ state, connected, send, onBrief, onWarmup }: HomeProp
             {(
               [
                 [s.warmup, onWarmup],
+                ...(state?.presets.length ? [[s.presets, onPresets] as const] : []),
                 [s.jobPost, () => onBrief(null)],
               ] as const
             ).map(([[title, help], open]) => (
