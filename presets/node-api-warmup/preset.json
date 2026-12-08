@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Node API in 45",
   "summary": "One pairing round: build a small Express API with validation and errors, the way many backend screens run.",
-  "author": { "kind": "ai", "name": "Claude", "checked": null },
+  "author": { "kind": "ai", "name": "Claude", "checked": "2026-12-08" },
   "tags": ["backend", "node", "express"],
   "role": "Backend Engineer",
   "seniority": "mid",

@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Frontend, the classic",
   "summary": "A common frontend loop at product companies: React and browser fundamentals, a UI to build against an API, and a small frontend system design.",
-  "author": { "kind": "ai", "name": "Claude", "checked": null },
+  "author": { "kind": "ai", "name": "Claude", "checked": "2026-12-08" },
   "tags": ["frontend", "react", "typescript"],
   "role": "Frontend Engineer",
   "seniority": "mid",

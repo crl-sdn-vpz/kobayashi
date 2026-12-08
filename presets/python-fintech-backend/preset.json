@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Fintech backend, mid-level",
   "summary": "A payments-flavoured backend loop: Python depth, a FastAPI pairing round, and the design of a payouts system.",
-  "author": { "kind": "ai", "name": "Claude", "checked": null },
+  "author": { "kind": "ai", "name": "Claude", "checked": "2026-12-08" },
   "tags": ["backend", "python", "fastapi", "system design"],
   "role": "Backend Engineer",
   "seniority": "mid",

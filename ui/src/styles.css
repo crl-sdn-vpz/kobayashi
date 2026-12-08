@@ -484,13 +484,16 @@ details ul {
     opacity: 0.2;
   }
 }
+/* Read, often at length: one ink, no shadow. The two-ink effect is for short display text only. */
 .question {
   margin: 0;
   font-family: var(--body);
   font-weight: 700;
   font-size: 28px;
-  line-height: 1.35;
+  line-height: 1.4;
   max-width: 720px;
+  color: var(--ink);
+  text-shadow: none;
 }
 .mic {
   width: 88px;
@@ -1353,14 +1356,16 @@ span.btn.working-line {
 .overprint-blue {
   z-index: 1;
 }
+/* A slow, smooth slip of the pink pass, on its own compositor layer so the text never repaints. */
 .overprint-pink {
   color: var(--coral);
-  translate: 6px 5px;
-  animation: drift 1.8s steps(2) infinite;
+  transform: translate(6px, 5px);
+  will-change: transform;
+  animation: drift 6s ease-in-out infinite;
 }
 @keyframes drift {
   50% {
-    translate: 8px 3px;
+    transform: translate(8px, 3px);
   }
 }
 .hand {
