@@ -8,9 +8,18 @@ export const strings = {
   brand: "KOBAYASHI",
   nav: { briefing: "01 BRIEFING", plan: "02 PLAN", round: "03 ROUNDS", debrief: "04 DEBRIEF" },
   connection: {
-    listening: "● Connected · the interviewer is waiting for you",
-    working: "● Connected · the interviewer is working",
-    offline: "○ Not connected · reconnecting…",
+    listening: "Claude idle · waiting for you · no tokens used",
+    working: "Claude working · using tokens",
+    stopped: "Session ended · Claude stopped · no tokens used",
+    offline: "Not connected · reconnecting…",
+    turns: (n: number) => `${n} Claude ${n === 1 ? "turn" : "turns"}`,
+    turnsHelp:
+      "Each turn is one time Claude was woken to act: by your briefing, a plan request, an answer or the clock. Claude uses no tokens while it waits for you. For exact token use and cost, run /usage in Claude Code.",
+    endSession: "End session",
+    endSessionConfirm:
+      'End the Kobayashi session? Claude stops and uses no more tokens. Your sessions stay saved; to continue later, say "continue Kobayashi" in Claude Code.',
+    ended:
+      'Session ended. Claude has stopped and uses no tokens. To continue, say "continue Kobayashi" in Claude Code.',
   },
   briefing: {
     eyebrow: "NEW SIMULATION",
@@ -28,6 +37,14 @@ export const strings = {
     links: "Study links",
     addLink: "+ Add link",
     removeLink: "Remove link",
+    pace: "4 · Pace",
+    paces: {
+      relaxed: ["Relaxed", "Take as long as you need before you answer."],
+      realistic: [
+        "Realistic",
+        "Start answering within 5 seconds of each question, as in a real interview.",
+      ],
+    },
     submit: "Generate interview plan →",
     saved: "Saved as a reusable session.",
     sessions: "SAVED SESSIONS",
@@ -45,11 +62,17 @@ export const strings = {
       `SESSION · ${company ? `${company.toUpperCase()} · ` : ""}${role.toUpperCase()}`,
     title: (n: number) => `Your loop: ${n} ${n === 1 ? "round" : "rounds"}.`,
     building: "Building your loop…",
+    buildingLead:
+      "Claude is reading your briefing and designing the rounds. Research on a named company can take a few minutes.",
     steps: {
       briefing: "Briefing saved",
-      research: "Company process researched",
-      plan: "Plan proposed",
+      research: "Researching the company's process",
+      plan: "Designing the rounds and signals",
     },
+    stepsDone: { research: "Company process researched", plan: "Plan proposed" },
+    elapsed: "ELAPSED",
+    activity: "ACTIVITY",
+    revising: "Revising the plan…",
     classification: "CLASSIFICATION:",
     company: "COMPANY:",
     rounds: "ROUNDS:",
@@ -87,6 +110,9 @@ export const strings = {
     waitingFirst: "The interviewer is about to start.",
     nextHint: "The next question appears only after you answer this one.",
     hold: "Hold Space to answer",
+    window: (s: number) => `Start answering · ${s}s`,
+    missed: "No answer started in time",
+    startedAfter: (s: string) => `started after ${s}`,
     holdButton: "Hold to answer",
     talking: "Listening… release Space when you finish this part",
     sendingIn: (s: number) =>
@@ -110,6 +136,10 @@ export const strings = {
     notMet: "NOT MET",
     niceToHave: "· nice to have",
     practise: "PRACTISE NEXT",
+    strong: "A STRONG ANSWER COVERS",
+    pace: "PACE",
+    medianStart: "median time to start",
+    missedStarts: (n: number) => `${n} missed ${n === 1 ? "start" : "starts"}`,
     next: (n: number, title: string) => `Next: Round ${String(n).padStart(2, "0")} · ${title} →`,
     back: "Back to the plan",
     endedBy: {

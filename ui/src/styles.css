@@ -107,14 +107,6 @@ button:disabled {
   border-color: var(--primary);
   color: var(--ground);
 }
-.status {
-  font-family: var(--display);
-  font-size: 12px;
-  color: var(--primary);
-}
-.status.offline {
-  color: var(--red);
-}
 .toast {
   margin: 12px 40px 0;
   padding: 12px 16px;
@@ -216,6 +208,13 @@ h1 {
 .field textarea {
   resize: vertical;
 }
+legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
+legend .muted {
+  font-weight: 400;
+}
 fieldset {
   margin: 0;
   padding: 20px;
@@ -302,7 +301,7 @@ fieldset {
 }
 .rounds > li {
   border-bottom: 1px solid var(--rule);
-  padding: 18px 4px;
+  padding: 18px 12px;
 }
 .round-line {
   display: grid;
@@ -331,9 +330,6 @@ fieldset {
 .round-line .mins {
   font-family: var(--display);
   color: var(--muted);
-}
-.round-line.next {
-  background: var(--highlight);
 }
 details summary {
   cursor: pointer;
@@ -371,12 +367,6 @@ details ul {
   flex-direction: column;
   gap: 10px;
   font-family: var(--display);
-}
-.steps li[data-done="true"] {
-  color: var(--primary);
-}
-.steps li[data-done="false"] {
-  color: var(--muted);
 }
 
 /* Voice round */
@@ -622,5 +612,295 @@ details ul {
   }
   .verdict {
     font-size: 64px;
+  }
+}
+
+/* Claude status and usage */
+.status-area {
+  gap: 16px;
+}
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--display);
+  font-size: 12px;
+  color: var(--primary);
+}
+.status .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.status[data-state="working"] {
+  color: var(--ink);
+}
+.status[data-state="working"] .dot {
+  background: var(--coral);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+.status[data-state="stopped"] .dot {
+  background: var(--muted);
+}
+.status[data-state="offline"] {
+  color: var(--red);
+}
+.status[data-state="offline"] .dot {
+  background: var(--red);
+}
+.turns {
+  font-family: var(--display);
+  font-size: 12px;
+  color: var(--muted);
+  cursor: help;
+}
+.notice {
+  margin: 12px 40px 0;
+  padding: 12px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--muted);
+}
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.75);
+  }
+}
+
+/* Motion */
+.view {
+  animation: enter 0.28s ease-out;
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.entry {
+  animation: enter 0.3s ease-out;
+}
+.spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--rule);
+  border-top-color: var(--coral);
+  animation: spin 0.8s linear infinite;
+  flex: none;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.working-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Plan building */
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.steps li[data-state="done"] {
+  color: var(--primary);
+}
+.steps li[data-state="current"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+.steps li[data-state="todo"] {
+  color: var(--muted);
+}
+.steps .check {
+  width: 14px;
+  text-align: center;
+}
+.indeterminate {
+  height: 4px;
+  background: var(--rule);
+  overflow: hidden;
+  border-radius: 2px;
+  max-width: 560px;
+}
+.indeterminate > div {
+  width: 35%;
+  height: 4px;
+  background: var(--coral);
+  animation: slide 1.4s ease-in-out infinite;
+}
+@keyframes slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(290%);
+  }
+}
+.elapsed {
+  font-family: var(--display);
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.activity {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+.activity li {
+  animation: enter 0.3s ease-out;
+}
+.activity .muted {
+  font-family: var(--display);
+  font-variant-numeric: tabular-nums;
+  margin-right: 6px;
+}
+
+/* Plan: the next round, highlighted as one block */
+.rounds > li.next {
+  background: var(--highlight);
+  border-radius: 8px;
+}
+
+/* Briefing: pace */
+.pace-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.pace-option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.pace-option input {
+  grid-row: span 2;
+  margin-top: 4px;
+  accent-color: var(--primary);
+}
+.pace-option span:nth-of-type(1) {
+  font-weight: 600;
+}
+.pace-option span:nth-of-type(2) {
+  font-size: 13px;
+}
+.pace-option[data-selected="true"] {
+  background: var(--panel);
+  border-color: var(--primary);
+}
+
+/* Voice round: time to start answering, presence while listening */
+.window {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--display);
+  font-weight: 600;
+  color: var(--primary);
+}
+.window[data-urgent="true"] {
+  color: var(--red);
+}
+.window-bar {
+  width: 200px;
+  height: 4px;
+  background: var(--rule);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.window-bar > span {
+  display: block;
+  height: 4px;
+  background: currentColor;
+  transition: width 0.25s linear;
+}
+.presence {
+  transition: box-shadow 0.4s;
+}
+.presence[data-speaking="false"] {
+  animation: breathe 3s ease-in-out infinite;
+}
+@keyframes breathe {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 var(--highlight);
+  }
+  50% {
+    box-shadow: 0 0 0 10px var(--highlight);
+  }
+}
+.round > aside {
+  scroll-behavior: smooth;
+}
+.entry.note .label {
+  font-size: 11px;
+}
+
+/* Debrief: what a strong answer covers */
+.strong {
+  margin-top: 6px;
+  padding: 12px 14px;
+  border-left: 3px solid var(--primary);
+  background: var(--panel);
+  border-radius: 0 8px 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.strong p {
+  margin: 0;
+  font-size: 14px;
+}
+
+@media (max-width: 720px) {
+  .pace-options {
+    grid-template-columns: 1fr;
+  }
+  .notice {
+    margin: 12px 20px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .spinner {
+    border-top-color: var(--coral);
   }
 }

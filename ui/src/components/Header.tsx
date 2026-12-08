@@ -1,4 +1,4 @@
-import type { AppState, ViewName } from "@kobayashi/protocol";
+import type { AppState, ClientMessage, ViewName } from "@kobayashi/protocol";
 import { strings } from "../strings.ts";
 
 export function Logo() {
@@ -24,9 +24,10 @@ interface HeaderProps {
   view: ViewName;
   debriefRound: number | null;
   onNavigate: (view: ViewName) => void;
+  send: (message: ClientMessage) => void;
 }
 
-export function Header({ state, connected, view, debriefRound, onNavigate }: HeaderProps) {
+export function Header({ state, connected, view, debriefRound, onNavigate, send }: HeaderProps) {
   const current = state?.current ?? null;
   const enabled: Record<ViewName, boolean> = {
     briefing: true,
@@ -34,11 +35,7 @@ export function Header({ state, connected, view, debriefRound, onNavigate }: Hea
     round: current?.active != null,
     debrief: debriefRound !== null,
   };
-  const status = !connected
-    ? strings.connection.offline
-    : state?.modelState === "listening"
-      ? strings.connection.listening
-      : strings.connection.working;
+  const modelState = connected ? (state?.modelState ?? "working") : "offline";
   return (
     <header className="topbar">
       <div className="brand" style={{ color: "var(--primary)" }}>
@@ -58,9 +55,29 @@ export function Header({ state, connected, view, debriefRound, onNavigate }: Hea
           </button>
         ))}
       </nav>
-      <span className={connected ? "status" : "status offline"} role="status">
-        {status}
-      </span>
+      <div className="row status-area">
+        <span className="status" data-state={modelState} role="status">
+          <span className="dot" aria-hidden="true" />
+          {strings.connection[modelState]}
+        </span>
+        {state && (
+          <span className="turns" title={strings.connection.turnsHelp}>
+            {strings.connection.turns(state.claudeTurns)} ⓘ
+          </span>
+        )}
+        {connected && state?.modelState !== "stopped" && !current?.active && (
+          <button
+            type="button"
+            className="btn small"
+            onClick={() => {
+              if (window.confirm(strings.connection.endSessionConfirm))
+                send({ type: "end_session" });
+            }}
+          >
+            {strings.connection.endSession}
+          </button>
+        )}
+      </div>
     </header>
   );
 }
