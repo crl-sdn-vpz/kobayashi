@@ -88,11 +88,11 @@ not hold, the fallback becomes a larger hand-written library.
 | `typescript` (logic, classes, types; JavaScript is valid TypeScript) | Local Node process; Run executes `src/main.ts` and shows its output | `node:test` and `node:assert` |
 | `react` (TypeScript, Vite-style project; React only) | Preview: bundled by the kit, served to a sandboxed frame with no network; `fetch` answered by the mock API inside the frame | Testing Library on jsdom in a local Node process |
 | `express` (TypeScript, Express 5) | Local Node process; Run executes `src/main.ts`, which starts the app and sends requests | `node:test`, calling the app over HTTP on a free local port; `startMock` for upstream services |
-| `python` (FastAPI) | Local Python process from a Kobayashi-managed environment | `pytest` with FastAPI's test client |
+| `python` (FastAPI) | Local Python process from the kit's environment (`kits/python/.venv`); Run executes `src/main.py`, which calls the app with the test client | `pytest` with FastAPI's test client; each test builds a fresh app with `create_app()` |
 
-Python needs a one-time setup (an environment with pinned packages, which downloads them once);
-it is the second step of the milestone and is skipped, with the round marked "needs Python
-setup", until the user agrees to it.
+Python needs a one-time setup: `just setup` (and `just install`) runs `uv sync --locked` in
+`kits/python`, which downloads the pinned packages once. Where it never ran, `plan_save` refuses
+a `python` round and tells Claude to plan it without a `stack`.
 
 ### Running safely enough on the user's own machine
 
@@ -106,6 +106,10 @@ own machine, but it still runs with limits:
 - Node processes also run under Node's permission model (`--permission`, file reads limited
   to the workspace and the kit, writes to the workspace, no child processes). Node 24 has no
   network permission, so outbound network is not blocked; v2 containers fix that.
+- Python has no equivalent: its processes run on a copy of the project with an empty
+  environment, a time limit and the process group killed, but can read and write files the user
+  can, and start processes (user's decision, 2026-12-08). A sandbox such as bubblewrap could
+  close this on Linux; it is another dependency, left for later.
 - Dependencies come from prepared kits installed with Kobayashi (React, Testing Library,
   Express, FastAPI and so on, at pinned versions), never from `npm install` or `pip install`
   during a round.
@@ -136,7 +140,8 @@ the candidate's own test runs.
 - M7 (Claude Desktop) must also ship the kits and work out where local processes run.
 - New dependencies, each asked for when its step comes, with a licence check: a TypeScript
   transpiler and bundler for the browser (esbuild-wasm), Testing Library, an `expect`
-  implementation, Express in the Node kit, and FastAPI, uvicorn and pytest in the Python kit.
+  implementation, Express in the Node kit, and FastAPI, httpx and pytest in the Python kit (the test client
+  needs no server, so no uvicorn).
 - Writing the bases and four to eight good examples is the content work; problems themselves
   cost Claude one write per coding round (and per retry), at planning time.
 - Install size grows with the kits; measure it in the milestone.

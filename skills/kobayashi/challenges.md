@@ -10,6 +10,7 @@ each has `challenge.json`, `files/`, `tests/`, `solution/` and maybe `mock/api.j
 | `react` | A UI: components, data fetching, forms, state | `../../challenges/examples/react-paginated-users/` |
 | `typescript` | Logic without a UI: functions, classes, data structures, types (also for JavaScript roles: plain JavaScript is valid TypeScript) | `../../challenges/examples/typescript-rate-limiter/` |
 | `express` | A Node backend: HTTP endpoints, validation, errors, calling other services | `../../challenges/examples/express-bookmarks/` |
+| `python` | A Python backend with FastAPI: endpoints, validation (Pydantic), errors | `../../challenges/examples/python-link-shortener/` |
 
 ## Choosing the problem
 
@@ -36,6 +37,10 @@ each has `challenge.json`, `files/`, `tests/`, `solution/` and maybe `mock/api.j
   - `express`: `src/app.ts` exports `app` (an Express 5 app with `express.json()`), never
     listening by itself; data lives in memory. Give `src/main.ts` too: it starts the app on port
     0, sends a request or two with `fetch` and prints the answers (see the example).
+  - `python`: `src/app.py` defines `create_app() -> FastAPI`, which builds a new app with its own
+    in-memory state each time (state lives inside the function, never at module level). Give
+    `src/main.py` too: it calls the app with `TestClient(create_app())` and prints the answers.
+    Packages: the standard library, FastAPI (with Pydantic and Starlette), httpx and pytest.
 - `solution`: files laid over the starting files that pass every test. Write it as a strong
   candidate would, simply.
 - `mock` (`react` only): the HTTP API that `fetch` reaches in tests and the preview: `{ "routes": [{ "method", "path",
@@ -69,6 +74,13 @@ test("R2: shows Loading… until the page arrives", async () => {
   the top level of the file (no `describe`).
 - Import the candidate's code from `../../src/...` (tests live in `tests/visible/` and
   `tests/hidden/`).
+- `python` is the exception to both: test files are `test_<name>.py`, tests are top-level
+  functions named `test_r2_<what_it_checks>` (shown as "R2: what it checks"), and they import
+  `from src.app import create_app`. Build a client per test (a `client` fixture returning
+  `TestClient(create_app())`); `pytest.mark.parametrize` is fine. FastAPI answers invalid bodies
+  with 422 by itself: say so in the requirement when a test expects it. For code that calls
+  another service, `create_app` takes it as a parameter (a function or an `httpx.Client`; tests
+  pass one built on `httpx.MockTransport`).
 - `typescript` tests import from `node:test` and `node:assert/strict` only, and call the code
   directly. Pass time in as a parameter (`allow(client, now)`) rather than reading the clock, so
   tests are exact; avoid real timers.

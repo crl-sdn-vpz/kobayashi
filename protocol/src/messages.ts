@@ -203,6 +203,8 @@ export interface ProjectState {
   lastTests: TestRunView | null;
   /** What Run does: the live preview (UI stacks) or a run of src/main.ts. */
   runs: "preview" | "script";
+  /** The file Run executes in script stacks (src/main.ts, src/main.py). */
+  entry: string;
   script: { running: boolean; result: ScriptRunView | null };
   preview: {
     building: boolean;

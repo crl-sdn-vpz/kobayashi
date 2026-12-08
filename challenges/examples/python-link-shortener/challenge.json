@@ -1,0 +1,12 @@
+{
+  "title": "Link shortener API",
+  "statement": "Build the API of a link shortener with FastAPI, keeping links in memory inside create_app(). A link is { \"code\": str, \"url\": str, \"visits\": int }. Errors answer { \"detail\": str }, as FastAPI's HTTPException does.",
+  "requirements": [
+    "POST /links with { url, code? } creates a link with 0 visits and answers 201 with it; without a code, the code is 6 lowercase letters or digits.",
+    "POST /links answers 422 if url does not start with http:// or https://, and 409 if the code is already taken.",
+    "GET /links/{code} answers 307 redirecting to the link's url and adds one visit, or 404 if there is none.",
+    "GET /links/{code}/stats answers 200 with the link (its visits included) without counting a visit, or 404.",
+    "GET /links answers 200 with every link, most visited first; links with the same visits keep the order they were created in."
+  ],
+  "stack": "python"
+}

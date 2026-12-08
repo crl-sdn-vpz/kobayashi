@@ -13,7 +13,7 @@ import type {
   ScriptRunView,
   TestRunView,
 } from "@kobayashi/protocol";
-import { FOCUS_LOSS_MIN_MS, STACK_RUN } from "@kobayashi/protocol";
+import { FOCUS_LOSS_MIN_MS, languageOfPath, STACKS } from "@kobayashi/protocol";
 import { describeBoard, regionLabels } from "./board.ts";
 import type { Clock } from "./clock.ts";
 import { lineDiff } from "./line-diff.ts";
@@ -272,7 +272,7 @@ export class RoundRun {
         problem,
         nudgeAfterMs,
         code,
-        language: project ? "typescript" : (problem.language ?? "python"),
+        language: project ? languageOfPath(project.active) : (problem.language ?? "python"),
         checkpointCode: code,
         scene: [],
         image: null,
@@ -900,8 +900,8 @@ function startProject(project: NonNullable<WorkOptions["project"]>): ProjectWork
     // The problem's own file: App.tsx in React, otherwise the first file that is not the entry.
     active: files.has("src/App.tsx")
       ? "src/App.tsx"
-      : ((project.files.find((f) => !/^src\/main\.tsx?$/.test(f.path)) ?? project.files[0])?.path ??
-        "src/main.ts"),
+      : ((project.files.find((f) => f.path !== STACKS[project.stack].entry) ?? project.files[0])
+          ?.path ?? STACKS[project.stack].entry),
     visibleTests: project.visibleTests,
     testing: false,
     lastTests: null,
@@ -918,7 +918,8 @@ function projectState(p: ProjectWork): ProjectState {
     visibleTests: p.visibleTests,
     testing: p.testing,
     lastTests: p.lastTests,
-    runs: STACK_RUN[p.stack],
+    runs: STACKS[p.stack].run,
+    entry: STACKS[p.stack].entry,
     script: p.script,
     preview: p.preview,
   };

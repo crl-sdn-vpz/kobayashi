@@ -1,9 +1,10 @@
 import { PLAN_SOURCES, plannedRoundSchema, sessionIdSchema } from "@kobayashi/protocol";
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
+import { KobayashiError } from "../errors.ts";
 import { respond, type ToolDeps } from "./context.ts";
 
-export function registerPlanSave(server: McpServer, { store, app }: ToolDeps): void {
+export function registerPlanSave(server: McpServer, { store, app, challenges }: ToolDeps): void {
   server.registerTool(
     "plan_save",
     {
@@ -25,6 +26,13 @@ export function registerPlanSave(server: McpServer, { store, app }: ToolDeps): v
     },
     ({ sessionId, ...plan }) =>
       respond(() => {
+        plan.rounds.forEach((r, i) => {
+          const missing = r.stack && challenges.stackMissing(r.stack);
+          if (missing)
+            throw new KobayashiError(
+              `round ${i + 1}: ${missing}. Plan it without a \`stack\` and tell the user why.`,
+            );
+        });
         const saved = store.savePlan(sessionId, plan);
         app.show("plan", sessionId);
         return { saved, status: plan.status, rounds: plan.rounds.length };

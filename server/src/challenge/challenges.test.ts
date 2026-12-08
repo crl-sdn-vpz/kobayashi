@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
@@ -9,7 +9,7 @@ import { SessionStore } from "../store/session-store.ts";
 import { checkChallenge } from "./check.ts";
 import { CHALLENGE_ATTEMPTS, Challenges } from "./challenges.ts";
 import { readChallenge } from "./folder.ts";
-import { kitRunner, type RunResult, type TestRunner } from "./runner.ts";
+import { kitMissing, kitRunner, type RunResult, type TestRunner } from "./runner.ts";
 
 const home = mkdtempSync(join(tmpdir(), "kobayashi-challenges-"));
 after(() => rmSync(home, { recursive: true, force: true }));
@@ -415,5 +415,79 @@ test("R1: answers the upstream's price", async () => {
     assert.equal(run.exitCode, 0, run.output);
     assert.match(run.output, /^POST \/bookmarks 201 \{"id":1/m);
     assert.match(run.output, /^GET \/bookmarks 200 \[\{"id":1/m);
+  });
+});
+
+describe("the Python kit", () => {
+  const pyExample = readChallenge(join(EXAMPLES_DIR, "python-link-shortener"));
+  const pyKit = join(KITS_DIR, "python");
+  const challenges = new Challenges({
+    store: new SessionStore(home),
+    kitsDir: KITS_DIR,
+    examplesDir: EXAMPLES_DIR,
+  });
+  const withMain = (main: string) => [
+    ...challenges.startingFiles(pyExample).filter((f) => f.path !== "src/main.py"),
+    { path: "src/main.py", content: main },
+  ];
+
+  it("is installed (just setup)", () => {
+    assert.equal(kitMissing(pyKit), null);
+  });
+
+  it("accepts the built-in example and names tests by requirement", {
+    timeout: 120_000,
+  }, async () => {
+    const work = mkdtempSync(join(tmpdir(), "kobayashi-check-"));
+    try {
+      const check = await checkChallenge(pyExample, pyKit, work, kitRunner(pyKit));
+      assert.deepEqual(check.failures, []);
+      assert.equal(check.summary.hiddenTests, 8);
+      assert.equal(check.summary.hiddenPassingAtStart, 0);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+
+  it("runs src/main.py, in an empty environment", { timeout: 120_000 }, async () => {
+    const files = challenges.startingFiles(pyExample);
+    const solved = files.map((f) => pyExample.solution.find((s) => s.path === f.path) ?? f);
+    const run = await challenges.runScript(pyExample, solved);
+    assert.equal(run.exitCode, 0, run.output);
+    assert.match(run.output, /^POST \/links 201 \{"code":"ex"/m);
+    assert.match(run.output, /^GET \/links\/ex 307 https:\/\/example\.com$/m);
+    const env = await challenges.runScript(
+      pyExample,
+      withMain("import os\nprint(sorted(k for k in os.environ if not k.startswith('LC_')))"),
+    );
+    assert.equal(env.output.trim(), "['NO_COLOR', 'PYTHONDONTWRITEBYTECODE', 'PYTHONUNBUFFERED']");
+  });
+
+  it("reports syntax errors with their line, and stops endless code", {
+    timeout: 120_000,
+  }, async () => {
+    const broken = await challenges.runScript(
+      pyExample,
+      withMain("print('a')\nif True print('b')\n"),
+    );
+    assert.equal(broken.built, false);
+    assert.deepEqual(
+      broken.buildErrors.map((e) => [e.file, e.line]),
+      [["src/main.py", 2]],
+    );
+    const endless = await challenges.runScript(pyExample, withMain("while True:\n    pass\n"));
+    assert.equal(endless.timedOut, true);
+  });
+
+  it("is reported missing where its packages were never installed", () => {
+    const kits = mkdtempSync(join(tmpdir(), "kobayashi-kits-"));
+    try {
+      cpSync(join(pyKit, "kit.json"), join(kits, "kit.json"));
+      assert.match(kitMissing(kits) ?? "", /not installed .*just setup/);
+      writeFileSync(join(kits, "kit.json"), "{}");
+      assert.equal(kitMissing(kits), null);
+    } finally {
+      rmSync(kits, { recursive: true, force: true });
+    }
   });
 });

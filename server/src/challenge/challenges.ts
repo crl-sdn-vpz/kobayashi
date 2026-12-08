@@ -8,12 +8,14 @@ import type {
   ScriptRunView,
   TestRunView,
 } from "@kobayashi/protocol";
+import { STACKS } from "@kobayashi/protocol";
 import { KobayashiError } from "../errors.ts";
 import type { SessionStore } from "../store/session-store.ts";
 import { type CheckResult, checkChallenge } from "./check.ts";
 import { readChallenge } from "./folder.ts";
 import {
   buildCandidateProject,
+  kitMissing,
   kitPreview,
   kitRunner,
   kitScript,
@@ -117,13 +119,18 @@ export class Challenges {
     };
   }
 
-  /** The candidate pressed Run in a stack without a UI: src/main.ts runs, its output comes back. */
+  /** The candidate pressed Run in a stack without a UI: the scratch file runs, its output comes back. */
   async runScript(challenge: Challenge, files: ProjectFile[]): Promise<ScriptRunView> {
     const kitDir = join(this.#kitsDir, challenge.stack);
     const work = mkdtempSync(join(tmpdir(), "kobayashi-script-"));
     try {
       buildCandidateProject(join(work, "project"), kitDir, challenge, files, []);
-      const run = await kitScript(kitDir, join(work, "project"), join(work, "out"), "src/main.ts");
+      const run = await kitScript(
+        kitDir,
+        join(work, "project"),
+        join(work, "out"),
+        STACKS[challenge.stack].entry,
+      );
       return {
         built: run.build.ok,
         buildErrors: run.build.errors,
@@ -165,6 +172,11 @@ export class Challenges {
     }
   }
 
+  /** Why a stack's problems cannot run on this machine, or null if they can. */
+  stackMissing(stack: ChallengeStack): string | null {
+    return kitMissing(join(this.#kitsDir, stack));
+  }
+
   async save(sessionId: string, round: number, challenge: Challenge): Promise<SaveResult> {
     const planned = this.#store.plan(sessionId)?.rounds[round - 1];
     if (!planned) throw new KobayashiError(`session ${sessionId} has no planned round ${round}`);
@@ -178,6 +190,8 @@ export class Challenges {
       throw new KobayashiError(`round ${round} has already started; its problem cannot change`);
 
     const kitDir = join(this.#kitsDir, challenge.stack);
+    const missing = kitMissing(kitDir);
+    if (missing) throw new KobayashiError(missing);
     const work = mkdtempSync(join(tmpdir(), "kobayashi-check-"));
     let check: CheckResult;
     try {

@@ -19,17 +19,21 @@ export type RoundType = (typeof ROUND_TYPES)[number];
 export const RUNNABLE_ROUND_TYPES: readonly RoundType[] = ["questionnaire", "coding", "whiteboard"];
 
 /** Stacks a coding round's problem can be written for, so its code runs (docs/adr/0004). */
-export const CHALLENGE_STACKS = ["react", "typescript", "express"] as const;
+export const CHALLENGE_STACKS = ["react", "typescript", "express", "python"] as const;
 export type ChallengeStack = (typeof CHALLENGE_STACKS)[number];
 /**
- * What Run does in each stack: build the app into the live preview, or run src/main.ts and show
- * what it prints.
+ * What Run does in each stack (build the app into the live preview, or run the scratch file and
+ * show what it prints) and the file it starts from.
  */
-export const STACK_RUN: Record<ChallengeStack, "preview" | "script"> = {
-  react: "preview",
-  typescript: "script",
-  express: "script",
+export const STACKS: Record<ChallengeStack, { run: "preview" | "script"; entry: string }> = {
+  react: { run: "preview", entry: "src/main.tsx" },
+  typescript: { run: "script", entry: "src/main.ts" },
+  express: { run: "script", entry: "src/main.ts" },
+  python: { run: "script", entry: "src/main.py" },
 };
+/** The editor language of a project file. */
+export const languageOfPath = (path: string): CodeLanguage =>
+  path.endsWith(".py") ? "python" : "typescript";
 
 /** Languages the coding round's editor highlights (Monaco language ids). */
 export const CODE_LANGUAGES = [
@@ -386,7 +390,7 @@ export const resourceUploadSchema = z.object({
  * and a reference solution. Saved in rounds/<n>/challenge/ once the server's checks pass.
  */
 export const CHALLENGE_MAX_BYTES = 300_000;
-export const CHALLENGE_SOURCE_EXTENSIONS = [".ts", ".tsx", ".css", ".json"] as const;
+export const CHALLENGE_SOURCE_EXTENSIONS = [".ts", ".tsx", ".css", ".json", ".py"] as const;
 export const sourcePathSchema = z
   .string()
   .regex(
@@ -411,7 +415,10 @@ export const challengeSourceFileSchema = z.object({
 export const challengeTestFileSchema = z.object({
   name: z
     .string()
-    .regex(/^[A-Za-z0-9_-]+\.test\.tsx?$/, "a file name such as app.test.tsx")
+    .regex(
+      /^(?:[A-Za-z0-9_-]+\.test\.tsx?|test_[A-Za-z0-9_]+\.py)$/,
+      "a file name such as app.test.tsx, or test_app.py in Python",
+    )
     .describe("Saved as tests/visible/<name> or tests/hidden/<name>"),
   content: z.string().max(50_000),
 });

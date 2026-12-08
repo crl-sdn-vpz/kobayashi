@@ -86,7 +86,7 @@ show, quote or hint the solution or the hidden tests.
 
 What changes from the playbook above:
 - The candidate has a project, not one file: they can add files, run the code (`react`: the app
-  in a live preview with a mock of the API; `typescript` and `express`: `src/main.ts`, showing what it prints)
+  in a live preview with a mock of the API; `typescript` and `express`: `src/main.ts`; `python`: `src/main.py`; showing what it prints)
   and run the visible tests. Code is still read, but it also runs.
 - Checkpoints name the `file` in `selection`, list the project's `files`, and the diff covers every
   changed file (a `--- path` line before each). `artifact_get` takes a `path`.

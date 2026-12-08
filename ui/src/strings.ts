@@ -123,7 +123,12 @@ export const strings = {
     start: "Start round →",
     upNext: "UP NEXT",
     notAvailable: "NOT AVAILABLE YET",
-    stacks: { react: "React", typescript: "TypeScript", express: "Express" },
+    stacks: {
+      react: "React",
+      typescript: "TypeScript",
+      express: "Express",
+      python: "Python (FastAPI)",
+    },
     challenge: {
       preparing: "PREPARING THE PROBLEM…",
       ready: "PROBLEM READY",
@@ -260,7 +265,7 @@ export const strings = {
     preview: "Preview",
     outputTab: "Output",
     running: "Running…",
-    scriptHint: "Press Run to run src/main.ts and see what it prints.",
+    scriptHint: (entry: string) => `Press Run to run ${entry} and see what it prints.`,
     exitCode: (code: number) => `Exited with code ${code}`,
     scriptTimedOut: "Stopped after 10 seconds: look for a loop that never ends.",
     noOutput: "(nothing printed)",

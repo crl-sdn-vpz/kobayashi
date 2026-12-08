@@ -8,7 +8,7 @@ import type {
   ScriptRunView,
   TestRunView,
 } from "@kobayashi/protocol";
-import { sourcePathSchema } from "@kobayashi/protocol";
+import { languageOfPath, sourcePathSchema } from "@kobayashi/protocol";
 import { useEffect, useRef, useState } from "react";
 import { CodeEditor } from "../editor/CodeEditor.tsx";
 import type { AssembledAnswer } from "../speech/answer.ts";
@@ -88,7 +88,7 @@ export function ProjectMain({
       alternatives: answer?.alternatives ?? [],
       speakingMs: answer?.speakingMs ?? 0,
       code: contents.current.get(file) ?? "",
-      language: "typescript",
+      language: languageOfPath(file),
       selection: pending?.selection ?? null,
       autocomplete,
       file,
@@ -193,7 +193,7 @@ export function ProjectMain({
         <CodeEditor
           path={open}
           initialCode={testFile ? testFile.content : (contents.current.get(open) ?? "")}
-          language="typescript"
+          language={languageOfPath(open)}
           readOnly={ending || testOpen}
           autocomplete={autocomplete}
           highlight={pending?.file === open ? pending.selection : null}
@@ -424,7 +424,7 @@ function RunPanel({
           {script.result ? (
             <ScriptOutput run={script.result} />
           ) : (
-            <p className="muted">{p.scriptHint}</p>
+            <p className="muted">{p.scriptHint(project.entry)}</p>
           )}
         </div>
       ) : panel === "preview" ? (
