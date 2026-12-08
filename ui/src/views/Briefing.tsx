@@ -1,0 +1,208 @@
+import {
+  type AppState,
+  type Briefing,
+  briefingSchema,
+  type ClientMessage,
+} from "@kobayashi/protocol";
+import { type FormEvent, useState } from "react";
+import { strings } from "../strings.ts";
+
+const s = strings.briefing;
+
+interface BriefingProps {
+  state: AppState | null;
+  send: (message: ClientMessage) => void;
+}
+
+const lines = (text: string) =>
+  text
+    .split("\n")
+    .map((l) => l.replace(/^\s*[-*•]\s*/, "").trim())
+    .filter(Boolean);
+
+export function BriefingView({ state, send }: BriefingProps) {
+  const [role, setRole] = useState("");
+  const [seniority, setSeniority] = useState("Senior");
+  const [jd, setJd] = useState("");
+  const [company, setCompany] = useState("");
+  const [known, setKnown] = useState("");
+  const [links, setLinks] = useState<string[]>([]);
+  const [errors, setErrors] = useState<string[]>([]);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const draft: Briefing = {
+      role: role.trim(),
+      seniority: seniority.toLowerCase(),
+      ...(jd.trim() ? { jobDescription: jd.trim() } : {}),
+      ...(company.trim() ? { company: company.trim() } : {}),
+      ...(lines(known).length ? { knownQuestions: lines(known) } : {}),
+      ...(links.some((l) => l.trim())
+        ? { links: links.filter((l) => l.trim()).map((url) => ({ url: url.trim() })) }
+        : {}),
+    };
+    const parsed = briefingSchema.safeParse(draft);
+    if (!parsed.success) {
+      setErrors(
+        parsed.error.issues.map((i) =>
+          i.path.length ? `${i.path.join(".")}: ${i.message}` : i.message,
+        ),
+      );
+      return;
+    }
+    setErrors([]);
+    send({ type: "briefing_submit", briefing: parsed.data });
+  };
+
+  return (
+    <main className="page">
+      <section>
+        <div className="stack">
+          <span className="label primary">{s.eyebrow}</span>
+          <h1>{s.title}</h1>
+          <p className="lead">{s.lead}</p>
+        </div>
+        <form className="stack" style={{ gap: 28 }} onSubmit={submit} noValidate>
+          <div className="split">
+            <div className="field">
+              <label htmlFor="role">{s.role}</label>
+              <input
+                id="role"
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+                placeholder="Backend Engineer"
+                required
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="seniority">{s.seniority}</label>
+              <select
+                id="seniority"
+                value={seniority}
+                onChange={(e) => setSeniority(e.target.value)}
+              >
+                {s.seniorities.map((level) => (
+                  <option key={level}>{level}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="field">
+            <label htmlFor="jd">{s.jd}</label>
+            <textarea
+              id="jd"
+              rows={7}
+              value={jd}
+              onChange={(e) => setJd(e.target.value)}
+              placeholder={s.jdPlaceholder}
+            />
+          </div>
+          <fieldset>
+            <legend className="field">
+              {s.context} <span className="muted">{s.optional}</span>
+            </legend>
+            <div className="field small">
+              <label htmlFor="company">{s.company}</label>
+              <input id="company" value={company} onChange={(e) => setCompany(e.target.value)} />
+            </div>
+            <div className="field small">
+              <label htmlFor="known">{s.known}</label>
+              <textarea
+                id="known"
+                rows={3}
+                value={known}
+                onChange={(e) => setKnown(e.target.value)}
+              />
+            </div>
+            <div className="field small">
+              <span className="label">{s.links}</span>
+              {links.map((link, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity besides their position
+                <div className="row" key={i}>
+                  <input
+                    aria-label={`${s.links} ${i + 1}`}
+                    type="url"
+                    value={link}
+                    onChange={(e) => setLinks(links.map((l, j) => (j === i ? e.target.value : l)))}
+                    placeholder="https://"
+                    style={{
+                      flex: 1,
+                      minHeight: 44,
+                      padding: "0 12px",
+                      borderRadius: 8,
+                      border: "1px solid var(--rule)",
+                      background: "var(--panel)",
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn small"
+                    onClick={() => setLinks(links.filter((_, j) => j !== i))}
+                  >
+                    {s.removeLink}
+                  </button>
+                </div>
+              ))}
+              <div>
+                <button type="button" className="btn" onClick={() => setLinks([...links, ""])}>
+                  {s.addLink}
+                </button>
+              </div>
+            </div>
+          </fieldset>
+          {errors.length > 0 && (
+            <ul className="errors" role="alert">
+              {errors.map((e) => (
+                <li key={e}>{e}</li>
+              ))}
+            </ul>
+          )}
+          <div className="row" style={{ gap: 20 }}>
+            <button type="submit" className="btn primary">
+              {s.submit}
+            </button>
+            <span className="muted" style={{ fontSize: 13 }}>
+              {s.saved}
+            </span>
+          </div>
+        </form>
+      </section>
+      <aside>
+        <div className="card">
+          <span className="label">{s.sessions}</span>
+          {state?.sessions.length ? (
+            state.sessions.map((session) => (
+              <button
+                key={session.id}
+                type="button"
+                className="session-link"
+                onClick={() => send({ type: "open_session", sessionId: session.id })}
+              >
+                <span>
+                  {session.company ? `${session.company} · ` : ""}
+                  {session.role}
+                </span>
+                <span>
+                  {session.rounds.planned} rounds · {session.rounds.done} done ·{" "}
+                  {session.status.replace("_", " ")}
+                </span>
+              </button>
+            ))
+          ) : (
+            <p>{s.noSessions}</p>
+          )}
+        </div>
+        <div className="card plain">
+          <span className="label">{s.rulesTitle}</span>
+          <p>{s.rules[0]}</p>
+          <p>{s.rules[1]}</p>
+          <p>
+            {s.rules[2]} <span style={{ color: "var(--primary)" }}>PASS</span> or{" "}
+            <span style={{ color: "var(--red)" }}>REJECTED</span>.
+          </p>
+          <p>{s.rules[3]}</p>
+        </div>
+      </aside>
+    </main>
+  );
+}
