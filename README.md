@@ -7,6 +7,8 @@ interviewer, runs a real loop with you: timed rounds, out loud, with a code edit
 code and a whiteboard. Every round ends in **PASS** or **NOT YET**, with your own words as the
 evidence and what to practise next.
 
+![The home page: practise the interview before the interview](docs/images/home.jpg)
+
 ## What a session looks like
 
 1. **Brief Kobi.** Paste a job post, pick a preset loop, or take a 15-minute warm-up. With a job
@@ -17,6 +19,8 @@ evidence and what to practise next.
 3. **Get the stamp.** Each round ends in PASS or NOT YET, with quotes from your answers, what a
    strong answer covers, and what to practise before the next round. Practise again with the same
    questions or new ones.
+
+![A round's verdict: a PASS stamp, the evidence and what to practise](docs/images/verdict.jpg)
 
 Preset loops are rounds someone designed ahead, with fixed main questions: Kobi asks them as
 written and follows up freely. Three ship today, drafted by AI and checked by a person.
