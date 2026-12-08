@@ -89,3 +89,25 @@ not tested. Recommended for M2:
 **Re-measure at the start of M2 with phrases on.** If the normalized median is still above 15%, I
 will bring back the typed-answer fallback as a scope proposal. Code identifiers are typed in the
 editor in any case (M3).
+
+## Second run and final decision (2026-12-08)
+
+The user re-ran the page. All ten rows are `default` mode again, so phrase biasing still has not
+been measured. Normalized WER per sentence: 0.19, 0.06, 0.15, 0.00, 0.20, 0.29, 0.42, 0.00, 0.27,
+0.00, giving a **median of 0.17, the same as run 1**. The errors moved to different words between
+runs ("Heather" became "header", but "pods" became "parts"), so the failures are
+phonetic near-misses on technical terms, not stable gaps. Final-after-release was again
+99–155 ms.
+
+**Decision (user, 2026-12-08): voice stays the only way to answer, and the interviewer infers
+mis-transcribed terms from context.** Speaking is the practice. There is no typed-answer fallback
+and no transcript editing step. In place of item 3 above:
+
+- Answers carry their transcript source (`speech`) and the recognizer's alternatives with
+  confidence (`maxAlternatives`), so the model has more than one reading to infer from.
+- `phrases` stays on, filled from the plan (it costs nothing and may help; measured in real use).
+- The interviewer reads speech answers phonetically against the question's context ("reddish cash
+  in front of the postgres database" is "Redis cache"). It asks the candidate to repeat a term only
+  when a must-have signal turns on it and context cannot settle it.
+- Evidence stays verbatim to the transcript, so it can be checked. When the transcript is garbled,
+  the evidence note gives the inferred reading ("heard as 'reddish cash': Redis cache").
