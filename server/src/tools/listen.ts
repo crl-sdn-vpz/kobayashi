@@ -1,6 +1,7 @@
 import { sessionIdSchema } from "@kobayashi/protocol";
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
+import { KEEPALIVE_MS } from "../config.ts";
 import { KobayashiError } from "../errors.ts";
 import { respond, type ToolDeps } from "./context.ts";
 
@@ -10,7 +11,7 @@ export function registerListen(server: McpServer, { rounds, inbox, app }: ToolDe
     {
       title: "Listen",
       description:
-        "Wait for what the user does next and return it. During a round: answer (with speech alternatives), ended_by_user, time_up. Between rounds, in the simulator page: briefing_submitted, session_opened, plan_accepted, plan_change_requested, round_start_requested. still_waiting: nothing yet, call listen again. In text mode, pass the user's reply verbatim as `answer`.",
+        "Wait, with no time limit, for what the user does next and return it. Waiting uses no tokens; if Claude Code moves this call to the background, end your turn and you will be resumed with the result. During a round: answer (with speech alternatives and startDelayMs), no_start (realistic pace: no answer started in time), ended_by_user, time_up. Between rounds, from the simulator page: briefing_submitted, session_opened, plan_accepted, plan_change_requested, round_start_requested, session_ended (stop: make no further calls). In text mode, pass the user's reply verbatim as `answer`.",
       inputSchema: z.object({
         sessionId: sessionIdSchema.optional(),
         answer: z
@@ -21,17 +22,53 @@ export function registerListen(server: McpServer, { rounds, inbox, app }: ToolDe
       }),
     },
     ({ sessionId, answer }, ctx) =>
-      respond(() => {
+      respond(async () => {
         const active = rounds.current();
         if (active) {
           if (sessionId && sessionId !== active.sessionId) rounds.get(sessionId);
           if (answer !== undefined)
             active.run.submitAnswer({ text: answer, source: "text", alternatives: [] });
-          return app.whileListening(() => active.run.listen(ctx.mcpReq.signal));
-        }
-        if (answer !== undefined)
+        } else if (answer !== undefined) {
           throw new KobayashiError("no round is running, so there is nothing to answer");
-        return app.whileListening(() => inbox.listen(ctx.mcpReq.signal));
+        }
+        const stopKeepAlive = keepAlive(ctx.mcpReq);
+        try {
+          return await app.whileListening<{ type: string }>(() =>
+            active ? active.run.listen(ctx.mcpReq.signal) : inbox.listen(ctx.mcpReq.signal),
+          );
+        } finally {
+          stopKeepAlive();
+        }
       }),
   );
+}
+
+interface RequestContext {
+  _meta?: { progressToken?: string | number };
+  notify: (notification: {
+    method: "notifications/progress";
+    params: { progressToken: string | number; progress: number; message: string };
+  }) => Promise<void>;
+}
+
+/**
+ * Sends a progress notification every KEEPALIVE_MS while `listen` waits, so the host does not
+ * drop the call as idle. Progress goes to Claude Code, not to the model: it costs no tokens.
+ */
+function keepAlive(request: RequestContext): () => void {
+  const progressToken = request._meta?.progressToken;
+  if (progressToken === undefined) return () => {};
+  let progress = 0;
+  const timer = setInterval(() => {
+    progress += 1;
+    request
+      .notify({
+        method: "notifications/progress",
+        params: { progressToken, progress, message: "waiting for the user" },
+      })
+      .catch((error: unknown) => {
+        process.stderr.write(`kobayashi: keep-alive progress failed: ${String(error)}\n`);
+      });
+  }, KEEPALIVE_MS);
+  return () => clearInterval(timer);
 }

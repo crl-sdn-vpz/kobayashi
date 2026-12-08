@@ -21,7 +21,6 @@ export interface ToolDeps {
   app: App;
   page: Page;
   clock: Clock;
-  stillWaitingMs: number;
 }
 
 export const roundNumberSchema = z

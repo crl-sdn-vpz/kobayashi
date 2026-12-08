@@ -6,11 +6,11 @@ import { join } from "node:path";
 export const KOBAYASHI_HOME = process.env.KOBAYASHI_HOME ?? join(homedir(), ".kobayashi");
 
 /**
- * `listen` returns `still_waiting` after this long with nothing to report. Claude Code moves MCP
- * calls running past 2 minutes to the background, which breaks the say/listen loop
- * (docs/spikes/01-blocking-listen.md).
+ * While `listen` waits, it sends an MCP progress notification this often. Claude Code drops a stdio
+ * tool call after 30 minutes without activity; progress counts as activity and costs no model
+ * tokens (docs/adr/0002-no-idle-wakeups.md).
  */
-export const STILL_WAITING_MS = 90_000;
+export const KEEPALIVE_MS = 5 * 60_000;
 
 /**
  * The built simulator page. Both server/src/index.ts and the bundle server/dist/kobayashi.mjs sit

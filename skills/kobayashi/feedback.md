@@ -4,6 +4,9 @@ In voice mode the simulator page shows the debrief from what you pass to `round_
 - `summary`: two or three sentences that lead with what decided the verdict and say what would
   have changed it.
 - each signal's evidence `note` and signal `note`: why it counts, or what was missing.
+- each signal's `strongAnswer`, met or not: what a strong answer at this seniority covers, in 2 to
+  4 plain sentences the candidate can learn from. Name the concepts, trade-offs and the one detail
+  that separates a good answer from a great one. Teach; do not restate the question.
 - `practiceAdvice`: three concrete items, as under PRACTICE below.
 
 In text mode, also give the full debrief below in the chat. Either way, be direct and specific,

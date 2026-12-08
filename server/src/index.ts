@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { App } from "./app/app.ts";
-import { KOBAYASHI_HOME, OPEN_BROWSER, STILL_WAITING_MS, UI_DIR } from "./config.ts";
+import { KOBAYASHI_HOME, OPEN_BROWSER, UI_DIR } from "./config.ts";
 import { ActiveRounds } from "./engine/active-rounds.ts";
 import { systemClock } from "./engine/clock.ts";
 import { Inbox } from "./engine/inbox.ts";
@@ -22,7 +22,7 @@ import { UiServer } from "./ui/ui-server.ts";
 
 const store = new SessionStore(KOBAYASHI_HOME);
 const rounds = new ActiveRounds();
-const inbox = new Inbox(systemClock, STILL_WAITING_MS);
+const inbox = new Inbox(systemClock);
 // The page server and the app refer to each other; the server is created first and calls back late.
 let app: App | null = null;
 const ui = new UiServer({
@@ -45,7 +45,6 @@ const deps: ToolDeps = {
     open: OPEN_BROWSER ? openBrowser : async () => false,
   },
   clock: systemClock,
-  stillWaitingMs: STILL_WAITING_MS,
 };
 
 serveStdio(() => {

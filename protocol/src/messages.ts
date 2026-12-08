@@ -1,6 +1,7 @@
 import * as z from "zod/v4";
 import {
   type Briefing,
+  type Pace,
   alternativeSchema,
   briefingSchema,
   type Plan,
@@ -31,19 +32,24 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
     text: z.string().trim().min(1).max(20_000),
     alternatives: z.array(alternativeSchema).max(5),
     speakingMs: z.number().int().min(0),
+    startDelayMs: z.number().int().min(0).optional(),
   }),
+  z.object({ type: z.literal("no_start"), afterMs: z.number().int().min(0) }),
   z.object({ type: z.literal("end_round") }),
+  z.object({ type: z.literal("end_session") }),
 ]);
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
 
 export type ViewName = "briefing" | "plan" | "round" | "debrief";
 
 export interface TranscriptEntry {
-  speaker: "interviewer" | "candidate";
+  /** note: something the page recorded, such as a missed start in realistic pace. */
+  speaker: "interviewer" | "candidate" | "note";
   text: string;
   elapsedMs: number;
   kind?: SayKind;
   speakingMs?: number;
+  startDelayMs?: number;
 }
 
 export interface SessionSummary extends Session {
@@ -55,6 +61,7 @@ export interface ActiveRoundState {
   type: RoundType;
   title: string;
   minutes: number;
+  pace: Pace;
   /** Time left when this state was sent; the page counts down from its own receipt time. */
   remainingMs: number;
   questions: number;
@@ -76,8 +83,13 @@ export interface CurrentSession {
 }
 
 export interface AppState {
-  /** listening: the interviewer (Claude) is waiting for the user; working: it is thinking or acting. */
-  modelState: "listening" | "working";
+  /**
+   * listening: Claude waits for the user and uses no tokens; working: Claude is thinking or acting;
+   * stopped: the user ended the session and Claude has stopped.
+   */
+  modelState: "listening" | "working" | "stopped";
+  /** How many times this server handed control back to Claude (each one is a model turn). */
+  claudeTurns: number;
   sessions: SessionSummary[];
   current: CurrentSession | null;
   /** The view the server asks the page to show; `seq` grows each time it asks. */

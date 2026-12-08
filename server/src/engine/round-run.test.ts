@@ -6,14 +6,13 @@ import { type RoundEventInput, RoundRun } from "./round-run.ts";
 const MINUTE = 60_000;
 const typed = (text: string) => ({ text, source: "text" as const, alternatives: [] });
 
-function setup(minutes = 10, stillWaitingMs = 90_000) {
+function setup(minutes = 10) {
   const clock = new FakeClock();
   const events: { event: RoundEventInput; elapsedMs: number }[] = [];
   const run = new RoundRun(
     {
       clock,
       durationMs: minutes * MINUTE,
-      stillWaitingMs,
       log: (event, elapsedMs) => events.push({ event, elapsedMs }),
     },
     "questionnaire",
@@ -55,22 +54,33 @@ describe("RoundRun", () => {
     assert.equal(result.type, "answer");
   });
 
-  it("returns still_waiting after the interval when nothing happens", async () => {
-    const { clock, run } = setup(10, 90_000);
+  it("keeps waiting while the candidate is silent, until the deadline", async () => {
+    const { clock, run } = setup(10);
     const pending = run.listen(new AbortController().signal);
-    await clock.advance(89_000);
     let settled = false;
     pending.then(() => {
       settled = true;
     });
+    await clock.advance(9 * MINUTE);
     await settle();
     assert.equal(settled, false);
-    await clock.advance(1_000);
-    assert.deepEqual(await pending, { type: "still_waiting", remainingSeconds: 510 });
+    await clock.advance(MINUTE);
+    assert.deepEqual(await pending, { type: "time_up", remainingSeconds: 0 });
+  });
+
+  it("reports a missed start in realistic pace and logs it", async () => {
+    const { run, types } = setup(10);
+    run.noStart(5_000);
+    assert.deepEqual(await run.listen(new AbortController().signal), {
+      type: "no_start",
+      afterMs: 5_000,
+      remainingSeconds: 600,
+    });
+    assert.deepEqual(types(), ["round_started", "no_start"]);
   });
 
   it("returns time_up at the deadline, before still_waiting, and logs it once", async () => {
-    const { clock, run, events, types } = setup(1, 90_000);
+    const { clock, run, events, types } = setup(1);
     const pending = run.listen(new AbortController().signal);
     await clock.advance(MINUTE);
     assert.deepEqual(await pending, { type: "time_up", remainingSeconds: 0 });

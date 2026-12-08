@@ -5,7 +5,7 @@ import { Inbox } from "./inbox.ts";
 
 describe("Inbox", () => {
   it("returns browser actions in order", async () => {
-    const inbox = new Inbox(new FakeClock(), 90_000);
+    const inbox = new Inbox(new FakeClock());
     inbox.push({ type: "briefing_submitted", sessionId: "s-1" });
     inbox.push({ type: "plan_accepted", sessionId: "s-1" });
     const signal = new AbortController().signal;
@@ -13,21 +13,27 @@ describe("Inbox", () => {
     assert.equal((await inbox.listen(signal)).type, "plan_accepted");
   });
 
-  it("wakes a waiting listen and times out with still_waiting", async () => {
+  it("wakes a waiting listen, and otherwise waits with no time limit", async () => {
     const clock = new FakeClock();
-    const inbox = new Inbox(clock, 90_000);
+    const inbox = new Inbox(clock);
     const first = inbox.listen(new AbortController().signal);
     await clock.advance(10_000);
     inbox.push({ type: "round_start_requested", sessionId: "s-1", round: 2 });
     assert.deepEqual(await first, { type: "round_start_requested", sessionId: "s-1", round: 2 });
-    const second = inbox.listen(new AbortController().signal);
-    await clock.advance(90_000);
-    assert.deepEqual(await second, { type: "still_waiting" });
+    let settled = false;
+    const second = inbox.listen(new AbortController().signal).then((e) => {
+      settled = true;
+      return e;
+    });
+    await clock.advance(24 * 60 * 60_000);
+    assert.equal(settled, false);
+    inbox.push({ type: "session_ended" });
+    assert.deepEqual(await second, { type: "session_ended" });
   });
 
   it("keeps an action queued when the waiting call is cancelled", async () => {
     const clock = new FakeClock();
-    const inbox = new Inbox(clock, 90_000);
+    const inbox = new Inbox(clock);
     const cancel = new AbortController();
     const pending = inbox.listen(cancel.signal);
     cancel.abort(new Error("user-cancel"));

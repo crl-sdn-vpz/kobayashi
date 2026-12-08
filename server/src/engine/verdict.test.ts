@@ -34,9 +34,16 @@ function verdict(overrides: Partial<VerdictInput> = {}): VerdictInput {
       {
         id: "caching",
         met: true,
+        strongAnswer: "A strong answer covers it.",
         evidence: [{ quote: "write-through caching, so the cache never serves stale data" }],
       },
-      { id: "indexes", met: false, evidence: [], note: "not probed" },
+      {
+        id: "indexes",
+        met: false,
+        strongAnswer: "A strong answer covers it.",
+        evidence: [],
+        note: "not probed",
+      },
     ],
     summary: "Solid on caching.",
     practiceAdvice: ["Review B-tree indexes."],
@@ -55,6 +62,7 @@ describe("checkVerdict", () => {
     v.signals[0] = {
       id: "caching",
       met: true,
+      strongAnswer: "A strong answer covers it.",
       evidence: [{ quote: "I'd use write-through … never serves stale data" }],
     };
     assert.deepEqual(checkVerdict(round, events, v), []);
@@ -62,19 +70,34 @@ describe("checkVerdict", () => {
 
   it("rejects quotes that the candidate never said", () => {
     const v = verdict();
-    v.signals[0] = { id: "caching", met: true, evidence: [{ quote: "I would use a CDN" }] };
+    v.signals[0] = {
+      id: "caching",
+      met: true,
+      strongAnswer: "A strong answer covers it.",
+      evidence: [{ quote: "I would use a CDN" }],
+    };
     assert.match(checkVerdict(round, events, v).join(), /quote not found/);
   });
 
   it("does not take quotes from the interviewer's lines", () => {
     const v = verdict();
-    v.signals[0] = { id: "caching", met: true, evidence: [{ quote: "How would you cache this" }] };
+    v.signals[0] = {
+      id: "caching",
+      met: true,
+      strongAnswer: "A strong answer covers it.",
+      evidence: [{ quote: "How would you cache this" }],
+    };
     assert.match(checkVerdict(round, events, v).join(), /quote not found/);
   });
 
   it("requires REJECTED when a must-have is unmet", () => {
     const v = verdict();
-    v.signals[0] = { id: "caching", met: false, evidence: [] };
+    v.signals[0] = {
+      id: "caching",
+      met: false,
+      strongAnswer: "A strong answer covers it.",
+      evidence: [],
+    };
     assert.match(
       checkVerdict(round, events, v).join(),
       /must be REJECTED: unmet must-have signals caching/,
@@ -93,7 +116,11 @@ describe("checkVerdict", () => {
     const missing = checkVerdict(
       round,
       events,
-      verdict({ signals: [{ id: "caching", met: true, evidence: [] }] }),
+      verdict({
+        signals: [
+          { id: "caching", met: true, strongAnswer: "A strong answer covers it.", evidence: [] },
+        ],
+      }),
     );
     assert.deepEqual(missing, [
       'signal "caching" is met but has no evidence',
@@ -104,8 +131,8 @@ describe("checkVerdict", () => {
   it("flags unknown and duplicate signals", () => {
     const v = verdict();
     v.signals.push(
-      { id: "caching", met: false, evidence: [] },
-      { id: "vibes", met: true, evidence: [] },
+      { id: "caching", met: false, strongAnswer: "A strong answer covers it.", evidence: [] },
+      { id: "vibes", met: true, strongAnswer: "A strong answer covers it.", evidence: [] },
     );
     const problems = checkVerdict(round, events, v);
     assert.ok(problems.includes('signal "caching" is listed twice'));

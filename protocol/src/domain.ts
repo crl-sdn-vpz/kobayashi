@@ -1,5 +1,9 @@
 import * as z from "zod/v4";
 
+// Before any schema exists: stop Zod probing `new Function`. The simulator page's CSP forbids it,
+// and the browser reports the probe as a violation even though Zod catches the error.
+z.config({ jitless: true });
+
 export const SESSION_ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
 export const sessionIdSchema = z.string().regex(SESSION_ID, "not a Kobayashi session id");
 
@@ -19,6 +23,11 @@ export const linkSchema = z.object({
   url: z.url(),
 });
 
+export const PACES = ["realistic", "relaxed"] as const;
+export type Pace = (typeof PACES)[number];
+/** Realistic pace: seconds the candidate has, after a question is spoken, to start answering. */
+export const ANSWER_WINDOW_MS = 5_000;
+
 export const briefingSchema = z
   .object({
     role: z.string().trim().min(1).describe("Role title, e.g. 'Backend Engineer'"),
@@ -31,6 +40,12 @@ export const briefingSchema = z
       .describe("Topics to cover when there is no job description"),
     knownQuestions: z.array(z.string().min(1)).optional(),
     notes: z.string().trim().min(1).optional(),
+    pace: z
+      .enum(PACES)
+      .optional()
+      .describe(
+        "realistic: answers must start within 5 s of a question; relaxed (default): no limit",
+      ),
     links: z
       .array(linkSchema)
       .optional()
@@ -120,6 +135,12 @@ export const signalResultSchema = z.object({
   met: z.boolean(),
   evidence: z.array(evidenceSchema),
   note: z.string().min(1).optional().describe("e.g. 'not probed: ran out of time'"),
+  strongAnswer: z
+    .string()
+    .min(1)
+    .describe(
+      "What a strong answer for this signal covers, at the plan's seniority: 2 to 4 sentences the candidate can learn from",
+    ),
 });
 
 export const END_REASONS = ["time_up", "interviewer", "candidate"] as const;
@@ -146,6 +167,15 @@ export interface VerdictFile {
   signals: (z.infer<typeof signalSchema> & Partial<z.infer<typeof signalResultSchema>>)[];
   summary: string;
   practiceAdvice: string[];
+  /** How quickly answers started; absent in verdicts saved before it was recorded. */
+  pace?: PaceStats;
+}
+
+export interface PaceStats {
+  pace: Pace;
+  answersTimed: number;
+  medianStartMs: number | null;
+  missedStarts: number;
 }
 
 export const SAY_KINDS = ["question", "follow_up", "other"] as const;

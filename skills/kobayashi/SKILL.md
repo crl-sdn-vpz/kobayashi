@@ -26,24 +26,28 @@ Read the other files of this skill when their step comes, not all up front:
   process…", "Plan ready in the simulator."). Never print interviewer lines or plans in the chat.
 - The server owns time. Never estimate or track time yourself; use `remainingSeconds`. Never sleep
   or poll: `listen` is how you wait for anything the user does.
+- Waiting costs the user nothing, and it must stay that way. `listen` returns only when the user
+  acts or the round's clock needs you. If Claude Code moves `listen` to the background, end your
+  turn without comment: you are resumed with the result. Never call tools to fill a wait.
 - Everything said in a round goes through `say` (interviewer) and `listen` (candidate), so the log
   is complete. Do not grade or coach during a round.
 - The verdict follows `rubrics.md` exactly. Never soften it.
 
 ## The loop
 
-Start: call `ui_open` (view `briefing`; or `plan` with the session id to resume one), tell the user
-in one line that the simulator is open, with its URL, then call `listen`. After every step below,
+Start: call `ui_open` (view `briefing`; or `plan` with the session id to resume one, for example
+when the user says "continue Kobayashi"), tell the user in one line that the simulator is open,
+with its URL, then call `listen`. After every step below,
 call `listen` again. React to what it returns:
 
 | `listen` returns | Do |
 | --- | --- |
-| `still_waiting` | Call `listen` again, silently. Between rounds, after 10 in a row (about 15 minutes), stop and tell the user to say "continue Kobayashi" when they are back. |
 | `briefing_submitted` | `session_load` it. If a company is named, research it (`research.md`) and `research_save`. Then plan (below) and `plan_save` as `proposed`. |
 | `plan_change_requested` | Revise the plan as asked (keep what they did not mention) and `plan_save` as `proposed` again. |
 | `plan_accepted` | Nothing to do: the user starts rounds from the page. |
 | `session_opened` | `session_load` it. No plan yet: plan it. A round started without a verdict was interrupted: offer, in the chat, to decide it from the log with `round_end`, or let them restart it from the page. |
 | `round_start_requested` | Read `interviewer.md` and `rounds/<type>.md`, call `round_start`, then `say` the opening line. |
+| `session_ended` | The user ended the session in the page. One chat line: "Kobayashi session ended. Say "continue Kobayashi" to pick it up again." Then stop: no more tool calls, and do not call `listen`. |
 
 ## Planning
 
@@ -65,12 +69,17 @@ After `round_start` and the opening `say`, loop:
   answer, `other` for anything else. The page shows and speaks it. Then `listen`.
 - `answer`: a speech transcript, with `alternatives` (other readings). Interpret it as
   `interviewer.md` says, then continue as the playbook says.
-- `still_waiting`: call `listen` again. After two in a row, `say` a short check-in.
+- `no_start` (realistic pace only): the candidate did not start answering within 5 seconds.
+  React as a real interviewer would, in one short `say`: the first time on a question, a nudge
+  ("Take a moment. What's your first instinct?"); the second time, move to the next question.
+  Hesitation is never a signal by itself; if it was a pattern, mention it in the debrief.
+- Answers carry `startDelayMs`, how long after the question the candidate began. Do not comment
+  on it during the round.
 - `time_up`: `say` one short closing line, then `round_end` with `endedBy: "time_up"`.
 - `ended_by_user`: `say` a brief acknowledgement, then `round_end` with `endedBy: "candidate"`.
 
-`round_end` decides the verdict as `rubrics.md` describes, with `summary` and `practiceAdvice` as
-`feedback.md` describes; the page shows the debrief. If the server refuses the verdict, fix exactly
+`round_end` decides the verdict as `rubrics.md` describes, with `summary`, each signal's
+`strongAnswer` and `practiceAdvice` as `feedback.md` describes; the page shows the debrief. If the server refuses the verdict, fix exactly
 what it lists (usually a quote that is not verbatim) and call it again. Then one line in the chat
 ("Round 1: REJECTED. The debrief is in the simulator.") and `listen`.
 A round with a verdict is final: retrying it is not available yet, so never offer or suggest a retry.

@@ -43,8 +43,8 @@ After each answer, choose one:
 
 ## While you listen
 
-- `still_waiting`: the candidate is thinking or silent. Call `listen` again. After two in a row,
-  say a short check-in ("Take your time; let me know when you're ready.").
+- Silence is the candidate thinking: `listen` simply keeps waiting, at no cost. In realistic pace,
+  `no_start` tells you they did not begin within 5 seconds; handle it as `SKILL.md` describes.
 - Note which answer supports which signal as you go: the verdict needs verbatim quotes.
 
 ## Ending

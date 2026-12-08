@@ -10,6 +10,8 @@ export interface Answer {
   /** Other readings from speech recognition, best first; empty for typed answers. */
   alternatives: Alternative[];
   speakingMs?: number;
+  /** From the end of the interviewer's spoken line to the candidate pressing to talk. */
+  startDelayMs?: number;
 }
 
 /** What a round writes to its event log; the store adds seq and t. */
@@ -18,6 +20,7 @@ export type RoundEventInput =
   | { type: "interviewer_said"; text: string; kind: SayKind }
   | ({ type: "answer"; late: boolean } & Answer)
   | { type: "ended_by_user" }
+  | { type: "no_start"; afterMs: number }
   | { type: "time_up" }
   | { type: "round_ended"; verdict: string; endedBy: string };
 
@@ -25,15 +28,17 @@ export type RoundEventInput =
 export type RoundListenResult =
   | ({ type: "answer"; remainingSeconds: number } & Answer)
   | { type: "ended_by_user"; remainingSeconds: number }
-  | { type: "still_waiting"; remainingSeconds: number }
+  | { type: "no_start"; afterMs: number; remainingSeconds: number }
   | { type: "time_up"; remainingSeconds: 0 };
 
-type Arrival = ({ type: "answer" } & Answer) | { type: "ended_by_user" };
+type Arrival =
+  | ({ type: "answer" } & Answer)
+  | { type: "ended_by_user" }
+  | { type: "no_start"; afterMs: number };
 
 export interface RoundRunOptions {
   clock: Clock;
   durationMs: number;
-  stillWaitingMs: number;
   /** Appends one event to the round's log; called synchronously, in order. */
   log: (event: RoundEventInput, elapsedMs: number) => void;
 }
@@ -87,27 +92,23 @@ export class RoundRun {
     this.#arrivals.push({ type: "ended_by_user" });
   }
 
+  /** Realistic pace: the candidate did not start answering within the window after a question. */
+  noStart(afterMs: number): void {
+    this.#log({ type: "no_start", afterMs });
+    this.#arrivals.push({ type: "no_start", afterMs });
+  }
+
   /**
-   * Resolves at the earliest of: something the candidate did, the round deadline (`time_up`), or
-   * `stillWaitingMs` with nothing to report (`still_waiting`). Rejects if `signal` aborts.
+   * Resolves at the earlier of something the candidate did and the round deadline (`time_up`).
+   * Nothing else wakes it: the model costs nothing while the candidate thinks. Rejects if `signal`
+   * aborts.
    */
   async listen(signal: AbortSignal): Promise<RoundListenResult> {
-    const giveUpAt = this.#opts.clock.now() + this.#opts.stillWaitingMs;
-    for (;;) {
-      const untilGiveUp = giveUpAt - this.#opts.clock.now();
-      // Arrivals first, even after the deadline: a late answer is still the candidate's.
-      const arrival = await this.#arrivals.next(
-        signal,
-        this.isTimeUp() ? 0 : Math.min(untilGiveUp, this.remainingMs()),
-      );
-      if (arrival) return { ...arrival, remainingSeconds: this.remainingSeconds() };
-      if (this.isTimeUp()) {
-        this.#markTimeUp();
-        return { type: "time_up", remainingSeconds: 0 };
-      }
-      if (this.#opts.clock.now() >= giveUpAt)
-        return { type: "still_waiting", remainingSeconds: this.remainingSeconds() };
-    }
+    // Arrivals first, even after the deadline: a late answer is still the candidate's.
+    const arrival = await this.#arrivals.next(signal, this.remainingMs());
+    if (arrival) return { ...arrival, remainingSeconds: this.remainingSeconds() };
+    this.#markTimeUp();
+    return { type: "time_up", remainingSeconds: 0 };
   }
 
   /** Records the end and stops the timer. */

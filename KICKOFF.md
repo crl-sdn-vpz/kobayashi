@@ -81,11 +81,13 @@ packaging.
 | `round_end` | Stop the timer, save verdict and feedback |
 
 `listen` returns one typed event: `answer` (transcript), `checkpoint` (transcript + code diff
-or board region), `nudge_due`, `still_waiting`, `time_up`, `ended_by_user`. A round is a loop
-of `say` then `listen`. The model never polls and never tracks time itself.
+or board region), `nudge_due`, `no_start` (realistic pace), `time_up`, `ended_by_user`. A round
+is a loop of `say` then `listen`. The model never polls and never tracks time itself.
 Between rounds, `listen` also returns what the user does in the page: `briefing_submitted`,
-`session_opened`, `plan_accepted`, `plan_change_requested`, `round_start_requested`
-(browser-driven flow, decided 2026-12-08, docs/adr/0001).
+`session_opened`, `plan_accepted`, `plan_change_requested`, `round_start_requested`,
+`session_ended` (browser-driven flow, decided 2026-12-08, docs/adr/0001).
+`listen` has no idle timeout: it returns only when the user acts or the round's clock needs the
+model, so an idle session uses no tokens (docs/adr/0002; this replaced `still_waiting`).
 
 ## Session files
 
