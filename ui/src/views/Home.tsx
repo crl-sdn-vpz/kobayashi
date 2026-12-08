@@ -485,11 +485,16 @@ function JumpNote({
       onClick={onJump}
     >
       <span className="jump-note-text">{text}</span>
-      <span className="jump-arrow" aria-hidden="true">
-        <svg className="jump-line" viewBox="0 0 30 100" preserveAspectRatio="none">
+      <span className="jump-arrow">
+        <svg
+          className="jump-line"
+          viewBox="0 0 30 100"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
           <path d="M26 0 C 6 14, 4 62, 14 100" />
         </svg>
-        <svg className="jump-head" viewBox="0 0 20 14">
+        <svg className="jump-head" viewBox="0 0 20 14" aria-hidden="true">
           <path d="M3 2 L10 12 L17 2" />
         </svg>
       </span>
