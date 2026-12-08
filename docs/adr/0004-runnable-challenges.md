@@ -1,0 +1,137 @@
+# ADR 0004: Runnable challenges, executed on the user's machine
+
+Date: 2026-12-08 · Status: accepted (user review after M5: Express only, React only, Python as M6's last step, problems written for the plan)
+
+## Context
+
+KICKOFF.md closed "Code execution: none in v1". Testing M3 with a small JavaScript class and two
+TypeScript types showed that this limits coding rounds to toy problems. Real loops ask for
+frontend work (a React component against an API), backend work (an HTTP service that calls
+another one) and multi-file projects, and most coding interview tools let the candidate run code.
+
+Two constraints stay closed:
+
+- The model never runs inside Kobayashi and makes no extra calls. Running code must not cost
+  tokens, and must not go through the model's own tools (Bash).
+- Nothing leaves the machine at runtime: no hosted bundlers or CDNs.
+
+## Options
+
+1. **Keep no execution.** Cheapest; rounds stay limited to reading and tracing aloud.
+2. **Hosted sandboxes** (WebContainers, Sandpack's bundler, a cloud runner). They load from or
+   run on third-party servers, and WebContainers needs a commercial licence for a product.
+   Rejected.
+3. **Execution through the model** (Claude runs the code with its shell). Costs tokens on every
+   run and needs shell permissions in app mode. Rejected.
+4. **Execution on the user's machine, by Kobayashi**: frontend code in the browser, backend code
+   as local processes, from prepared starter kits that need no download.
+5. **Local containers** (Docker or Podman). Any stack, strong isolation, but requires Docker and
+   image downloads. Deferred to v2 with databases and Linux rounds.
+
+## Decision
+
+Option 4, for frontend and backend in the most used stacks. Databases, containers and Linux
+command-line rounds move to v2.
+
+### Challenges are written for the plan, on fixed bases
+
+A challenge has two halves:
+
+- **A base per stack, written ahead and tested** (`kits/<stack>/`): the project skeleton
+  (`package.json`, Vite and React setup, Express or FastAPI app shell), the test setup with
+  helpers (mock API, starting the candidate's server on a free port), the pinned packages. This
+  is most of the work and most of the risk, so it is never generated.
+- **The problem, written by Claude for each coding round of the plan** (`challenge_save`):
+
+```
+rounds/<n>/challenge/
+  challenge.json     title, statement, numbered requirements, stack, allowRun
+  files/             the few starting files laid over the base
+  tests/visible/     tests the candidate can run
+  tests/hidden/      tests run only at the end, for the final review
+  solution/          a reference solution
+  mock/              optional: routes and data of a mock HTTP API (JSON)
+```
+
+Claude writes it from the round's focus and signals, the research ("Acme asks for a rate
+limiter in its backend round") and what the user put in the briefing. It does so when the
+plan is accepted, next to `prep_save`, so starting the round never waits for it. The page
+shows each coding round as "problem ready" or "preparing", never the problem itself.
+
+The server accepts a problem only if:
+
+1. the reference solution passes every test;
+2. the starting files fail the hidden tests (the problem is not already solved);
+3. every test names the requirement it checks, so no test checks what the statement never
+   asks for (the main way a generated test is unfair);
+4. everything runs within the time limits.
+
+Otherwise `challenge_save` returns the failures and Claude fixes them, at most twice; after
+that the round falls back to a built-in example.
+
+**Built-in examples** (`challenges/examples/`, one or two per stack, in the same shape) are
+models the skill points Claude to, the fallback, and fixtures for the checks. Difficulty comes
+from the plan (seniority, minutes, signals), not from fixed levels.
+
+**Retries:** "retry with a new problem" has Claude write a new one, unlike those before, while
+the page shows "preparing your problem"; "same questions" reuses the saved problem. A round
+copies `files/` over the base into `rounds/<n>/workspace/`; the final workspace is the artifact.
+
+**Risk to prove first:** whether Claude reliably writes a problem that passes the checks within
+two fixes, especially React tests. M6 proves it on React before building the rest; if it does
+not hold, the fallback becomes a larger hand-written library.
+
+### Stacks in the first version
+
+| Stack | Runs where | Tests |
+| --- | --- | --- |
+| `typescript` / `javascript` (logic, classes, types) | Browser worker; TypeScript transpiled in the page | Small `describe`/`it`/`expect` harness in the worker |
+| `react` (TypeScript, Vite-style project; React only) | Browser: bundled in the page, rendered in a sandboxed preview frame; `fetch` to the mock API answered inside the frame | Testing Library in the preview frame |
+| `node` (TypeScript, Express) | Local Node process (Node 24 runs `.ts` directly) | `node --test`, calling the candidate's server over HTTP on a free local port |
+| `python` (FastAPI) | Local Python process from a Kobayashi-managed environment | `pytest` with FastAPI's test client |
+
+Python needs a one-time setup (an environment with pinned packages, which downloads them once);
+it is the second step of the milestone and is skipped, with the round marked "needs Python
+setup", until the user agrees to it.
+
+### Running safely enough on the user's own machine
+
+The code is the candidate's own or comes from Claude or the built-in examples, and runs on their
+own machine, but it still runs with limits:
+
+- Browser stacks run in a worker or a sandboxed frame (no same-origin access to the page).
+- Local processes run in the round's workspace with a stripped environment (no tokens, no
+  `ANTHROPIC_*`), a time limit, an output limit, and the whole process tree killed afterwards.
+- Node processes also run under Node's permission model (`--permission`, file reads limited
+  to the workspace and the kit, writes to the workspace, no child processes). Node 24 has no
+  network permission, so outbound network is not blocked; v2 containers fix that.
+- Dependencies come from prepared kits installed with Kobayashi (React, Testing Library,
+  Express, FastAPI and so on, at pinned versions), never from `npm install` or `pip install`
+  during a round.
+
+### What the candidate and the interviewer see
+
+- The editor gains a file tree and tabs. Checkpoints still select lines, now in one file, and
+  carry the diff of every changed file.
+- **Run** (backend: start the server and show its output; frontend: refresh the preview) and
+  **Test** (visible tests) buttons, and an output panel. Not a free shell.
+- Runs and test results never wake the model. Like integrity notes, they reach Claude with the
+  next `listen` result (a summary: "tests 4/6 passing; failing: handles an empty cart").
+- At the end the server runs the hidden tests and `round_end` gets their results. Test results
+  are evidence the rubric may cite; they never decide a verdict by themselves.
+- A plan's coding round says whether running code is allowed (from the company's real process
+  when research shows it). When it is not, the round works as today.
+- The integrity report counts runs and test runs, as facts.
+
+## Consequences
+
+- KICKOFF.md: the "Code execution" decision changes; a new milestone M6 "Runnable challenges"
+  comes before Claude Desktop, which becomes M7; a "Later (v2)" list holds databases,
+  containers, Linux rounds and other deferred work.
+- M7 (Claude Desktop) must also ship the kits and work out where local processes run.
+- New dependencies, each asked for when its step comes, with a licence check: a TypeScript
+  transpiler and bundler for the browser (esbuild-wasm), Testing Library, an `expect`
+  implementation, Express in the Node kit, and FastAPI, uvicorn and pytest in the Python kit.
+- Writing the bases and four to eight good examples is the content work; problems themselves
+  cost Claude one write per coding round (and per retry), at planning time.
+- Install size grows with the kits; measure it in the milestone.
