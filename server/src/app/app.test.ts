@@ -182,6 +182,32 @@ describe("App", () => {
     assert.throws(() => app.handle({ type: "end_session" }), /end the round/);
   });
 
+  it("shows a requested round as starting, and practises again without Claude", async () => {
+    const { app, store, inbox, submit } = setup();
+    const id = submit();
+    await inbox.listen(new AbortController().signal);
+    store.savePlan(id, { ...plan, status: "accepted" });
+    app.handle({ type: "round_request", sessionId: id, round: 1 });
+    assert.equal(app.state().current?.startingRound, 1);
+    assert.throws(
+      () => app.handle({ type: "round_request", sessionId: id, round: 1 }),
+      /already starting/,
+    );
+    assert.equal((await inbox.listen(new AbortController().signal)).type, "round_start_requested");
+    app.show("round", id, 1);
+    assert.equal(app.state().current?.startingRound, null);
+
+    app.handle({ type: "practise_again", sessionId: id, questions: "new", round: 1 });
+    const copyId = app.state().current?.session.id ?? "";
+    assert.notEqual(copyId, id);
+    assert.equal(app.state().current?.startingRound, 1);
+    assert.deepEqual(await inbox.listen(new AbortController().signal), {
+      type: "round_start_requested",
+      sessionId: copyId,
+      round: 1,
+    });
+  });
+
   it("records a missed start and how fast answers started", async () => {
     const { app, rounds, clock, store, submit } = setup();
     const id = submit();

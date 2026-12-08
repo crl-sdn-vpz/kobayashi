@@ -53,6 +53,9 @@ export function registerRoundStart(server: McpServer, deps: ToolDeps): void {
           remainingSeconds: run.remainingSeconds(),
           mode,
           pace: store.briefing(sessionId)?.pace ?? "relaxed",
+          ...(store.session(sessionId).repeatQuestions
+            ? { previousQuestions: store.previousQuestions(sessionId, round) }
+            : {}),
           page: pageInfo,
         };
       }),

@@ -66,6 +66,8 @@ export const sessionSchema = z.object({
   created: z.iso.datetime(),
   status: sessionStatusSchema,
   copiedFrom: sessionIdSchema.nullable(),
+  /** A practice copy that asks the same main questions as the session it was copied from. */
+  repeatQuestions: z.boolean().default(false),
 });
 export type Session = z.infer<typeof sessionSchema>;
 

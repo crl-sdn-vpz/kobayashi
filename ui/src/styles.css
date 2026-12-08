@@ -636,7 +636,8 @@ details ul {
 .status[data-state="working"] {
   color: var(--ink);
 }
-.status[data-state="working"] .dot {
+.status[data-state="working"] .dot,
+.status[data-state="starting"] .dot {
   background: var(--coral);
   animation: pulse 1.2s ease-in-out infinite;
 }
@@ -944,4 +945,43 @@ details ul {
   background: var(--highlight);
   font-size: 14px;
   animation: enter 0.3s ease-out;
+}
+
+/* Starting a round, practising again */
+.starting-banner {
+  margin: 0;
+  padding: 14px 18px;
+  border-radius: 10px;
+  background: var(--highlight);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  animation: enter 0.25s ease-out;
+}
+.round-actions {
+  gap: 10px;
+  justify-content: flex-end;
+}
+.practise-choice {
+  border: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  animation: enter 0.2s ease-out;
+}
+.btn.quiet {
+  color: var(--muted);
+}
+span.btn.working-line {
+  display: inline-flex;
+  gap: 8px;
+  color: var(--muted);
+}
+.session-card .row {
+  flex-wrap: wrap;
+  gap: 8px;
 }

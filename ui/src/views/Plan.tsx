@@ -6,6 +6,7 @@ import {
 } from "@kobayashi/protocol";
 import { useEffect, useRef, useState } from "react";
 import { clock, minutesTotal } from "../format.ts";
+import { PractiseAgain } from "../components/PractiseAgain.tsx";
 import { strings } from "../strings.ts";
 
 const s = strings.plan;
@@ -15,11 +16,20 @@ interface PlanProps {
   modelState: AppState["modelState"];
   send: (message: ClientMessage) => void;
   onOpenDebrief: (round: number) => void;
-  /** Called from the Start button's click, so the browser lets the page use the microphone and voice. */
-  prepareAudio: () => Promise<boolean>;
+  /** Asks for the microphone (from the click, so the browser allows it), then sends `message`. */
+  startWith: (round: number, message: ClientMessage) => void;
+  /** The round waiting for microphone permission, if any. */
+  micFor: number | null;
 }
 
-export function PlanView({ current, modelState, send, onOpenDebrief, prepareAudio }: PlanProps) {
+export function PlanView({
+  current,
+  modelState,
+  send,
+  onOpenDebrief,
+  startWith,
+  micFor,
+}: PlanProps) {
   const { session, plan, rounds, researchSaved } = current;
   const [change, setChange] = useState("");
   const [changeSent, setChangeSent] = useState(false);
@@ -46,15 +56,17 @@ export function PlanView({ current, modelState, send, onOpenDebrief, prepareAudi
   );
   const accepted = plan.status === "accepted";
 
-  const start = async (round: number) => {
-    if (await prepareAudio()) send({ type: "round_request", sessionId: session.id, round });
-  };
+  const starting = current.startingRound;
+  const busy = micFor !== null || starting !== null || current.active !== null;
+  const start = (round: number) =>
+    startWith(round, { type: "round_request", sessionId: session.id, round });
 
   return (
     <main className="page">
       <section>
         <span className="label primary">{label}</span>
         <h1>{s.title(plan.rounds.length)}</h1>
+        <StartingBanner micFor={micFor} starting={starting} />
         {plan.basis && <p className="lead">{plan.basis}</p>}
         <dl className="spec">
           <dt>{s.classification}</dt>
@@ -96,21 +108,46 @@ export function PlanView({ current, modelState, send, onOpenDebrief, prepareAudi
                   </div>
                   <span className="mins">{round.minutes} min</span>
                   {state?.verdict ? (
-                    <button
-                      type="button"
-                      className={`badge ${state.verdict.verdict === "PASS" ? "pass" : "rejected"}`}
-                      onClick={() => onOpenDebrief(n)}
-                    >
-                      {state.verdict.verdict}
-                    </button>
+                    <div className="row round-actions">
+                      <button
+                        type="button"
+                        className={`badge ${state.verdict.verdict === "PASS" ? "pass" : "rejected"}`}
+                        onClick={() => onOpenDebrief(n)}
+                      >
+                        {state.verdict.verdict}
+                      </button>
+                      {runnable && !busy && (
+                        <PractiseAgain
+                          label={strings.practise.round}
+                          onPick={(questions) =>
+                            startWith(n, {
+                              type: "practise_again",
+                              sessionId: session.id,
+                              questions,
+                              round: n,
+                            })
+                          }
+                        />
+                      )}
+                    </div>
                   ) : !runnable ? (
                     <span className="label">{s.notAvailable}</span>
-                  ) : accepted && i === nextIndex && !current.active ? (
-                    <button type="button" className="btn" onClick={() => start(n)}>
+                  ) : !accepted ? (
+                    <span />
+                  ) : micFor === n || starting === n ? (
+                    <span className="btn working-line" aria-live="polite">
+                      <span className="spinner" aria-hidden="true" />
+                      {micFor === n ? strings.starting.micButton : strings.starting.button}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className={i === nextIndex ? "btn" : "btn quiet"}
+                      disabled={busy}
+                      onClick={() => start(n)}
+                    >
                       {s.start}
                     </button>
-                  ) : (
-                    <span className="label">{accepted ? s.upNext : ""}</span>
                   )}
                 </div>
                 <details>
@@ -131,6 +168,16 @@ export function PlanView({ current, modelState, send, onOpenDebrief, prepareAudi
           })}
         </ol>
         {accepted && <p className="muted">{s.micNote}</p>}
+        {done > 0 && !busy && (
+          <div className="row" title={strings.practise.loopHelp}>
+            <PractiseAgain
+              label={strings.practise.loop}
+              onPick={(questions) =>
+                send({ type: "practise_again", sessionId: session.id, questions })
+              }
+            />
+          </div>
+        )}
       </section>
       {!accepted && (
         <aside>
@@ -269,5 +316,22 @@ function Building({ label, hasCompany, researchSaved, working }: BuildingProps) 
         </div>
       </aside>
     </main>
+  );
+}
+
+/** Shown from the click on Start until the round opens, so the wait is never silent. */
+export function StartingBanner({
+  micFor,
+  starting,
+}: {
+  micFor: number | null;
+  starting: number | null;
+}) {
+  if (micFor === null && starting === null) return null;
+  return (
+    <p className="starting-banner" role="status">
+      <span className="spinner" aria-hidden="true" />
+      {micFor !== null ? strings.starting.mic(micFor) : strings.starting.round(starting as number)}
+    </p>
   );
 }

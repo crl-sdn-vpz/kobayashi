@@ -30,6 +30,15 @@ Option 1.
 - When the session ends, Claude's run finishes, Claude Code exits, the MCP server's stdin closes,
   and the server tells the page (`shutdown`) and exits. Ctrl+C in the terminal does the same.
 - `just play` stays for interactive use; there, ending the session leaves Claude Code running.
+- In app mode the MCP server serves and opens the page as soon as Claude Code starts it (about
+  2 seconds), before Claude itself is ready; the page says "Claude is starting" and accepts the
+  briefing, which waits in the inbox. The browser is opened at most once a minute, so the early
+  open and Claude's `ui_open` never stack tabs. The launcher prints the link only once the page
+  answers, and shows a spinner until Claude's first status line.
+- If `ANTHROPIC_API_KEY` is set, Claude Code uses it instead of the claude.ai login; the launcher
+  says so once and hides Claude Code's unrelated connectors warning.
+- `just install` links the launcher as `kobayashi` in ~/.local/bin. Packaging for other people
+  (npm package or plugin marketplace) is future work; the launcher only needs Node and `claude`.
 
 ## Consequences
 

@@ -42,7 +42,10 @@ export class App {
   #listening = 0;
   #spoken = 0;
   #claudeTurns = 0;
+  #claudeArrived = false;
   #stopped = false;
+  /** A round the user asked to start that has not started yet. */
+  #starting: { sessionId: string; round: number } | null = null;
 
   constructor(opts: AppOptions) {
     this.#opts = opts;
@@ -50,6 +53,7 @@ export class App {
 
   /** Points the page at a session and view, and publishes. */
   show(view: ViewName, sessionId: string | null, round: number | null = null): void {
+    if (view === "round") this.#starting = null;
     this.#focus = { sessionId, view, round, seq: this.#focus.seq + 1 };
     this.publish();
   }
@@ -75,6 +79,7 @@ export class App {
    */
   async whileListening<T extends { type: string }>(wait: () => Promise<T>): Promise<T> {
     this.#listening += 1;
+    this.#claudeArrived = true;
     this.#stopped = false;
     this.publish();
     try {
@@ -126,6 +131,8 @@ export class App {
       }
       case "round_request": {
         this.#checkRoundRequest(message.sessionId, message.round);
+        this.#starting = { sessionId: message.sessionId, round: message.round };
+        this.publish();
         inbox.push({
           type: "round_start_requested",
           sessionId: message.sessionId,
@@ -146,6 +153,18 @@ export class App {
         this.publish();
         return;
       }
+      case "practise_again": {
+        if (rounds.current()) throw new KobayashiError("end the running round first");
+        const copy = store.practiceCopy(message.sessionId, message.questions === "same");
+        this.show("plan", copy.id);
+        if (message.round !== undefined) {
+          this.#checkRoundRequest(copy.id, message.round);
+          this.#starting = { sessionId: copy.id, round: message.round };
+          this.publish();
+          inbox.push({ type: "round_start_requested", sessionId: copy.id, round: message.round });
+        }
+        return;
+      }
       case "no_start": {
         const active = rounds.current();
         if (!active) throw new KobayashiError("no round is running");
@@ -155,6 +174,7 @@ export class App {
       }
       case "end_session": {
         if (rounds.current()) throw new KobayashiError("end the round before ending the session");
+        this.#starting = null;
         inbox.push({ type: "session_ended" });
         return;
       }
@@ -171,7 +191,14 @@ export class App {
   state(): AppState {
     const { store } = this.#opts;
     return {
-      modelState: this.#listening > 0 ? "listening" : this.#stopped ? "stopped" : "working",
+      modelState:
+        this.#listening > 0
+          ? "listening"
+          : this.#stopped
+            ? "stopped"
+            : this.#claudeArrived || !this.#opts.appMode
+              ? "working"
+              : "starting",
       claudeTurns: this.#claudeTurns,
       appMode: this.#opts.appMode ?? false,
       sessions: store.list().map((s) => {
@@ -201,6 +228,8 @@ export class App {
         state,
         verdict: state === "done" ? store.verdict(sessionId, i + 1) : null,
       })),
+      startingRound:
+        this.#starting?.sessionId === sessionId && !active ? this.#starting.round : null,
       active:
         active && active.sessionId === sessionId
           ? this.#activeRound(sessionId, active.round)
@@ -243,6 +272,8 @@ export class App {
     if (store.roundStates(sessionId)[round - 1] === "done")
       throw new KobayashiError(`round ${round} is already done`);
     if (rounds.current()) throw new KobayashiError("another round is running");
+    if (this.#starting)
+      throw new KobayashiError(`round ${this.#starting.round} is already starting`);
   }
 }
 

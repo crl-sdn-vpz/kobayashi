@@ -27,7 +27,8 @@ of truth for scope and decisions; read it before starting a milestone. Spike fin
   memory for SDK, plugin or skill packaging details.
 - Ships as one Claude Code plugin (skill + MCP server); see docs/spikes/03-skill-packaging.md.
   Dev loop: `claude --plugin-dir <plugin root>`.
-- Two ways to run (docs/adr/0003): `just run` / `bin/kobayashi.mjs` is app mode (Claude Code headless
+- Two ways to run (docs/adr/0003): `kobayashi` (installed by `just install` as a link in
+  ~/.local/bin; same as `just run` / `bin/kobayashi.mjs`) is app mode (Claude Code headless
   with `-p`, the page only; ending the session stops Claude and the server); `just play` is an
   interactive Claude Code session (ending the session leaves Claude running). The MCP server exits
   when its stdin closes and tells the page (`shutdown`).

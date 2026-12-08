@@ -8,6 +8,7 @@ import {
   type SessionSummary,
 } from "@kobayashi/protocol";
 import { type FormEvent, useState } from "react";
+import { PractiseAgain } from "../components/PractiseAgain.tsx";
 import { strings } from "../strings.ts";
 
 const sessionName = (session: SessionSummary) =>
@@ -243,6 +244,14 @@ export function BriefingView({ state, send }: BriefingProps) {
                   >
                     {s.continueSession}
                   </button>
+                  {session.rounds.planned > 0 && (
+                    <PractiseAgain
+                      label={strings.practise.session}
+                      onPick={(questions) =>
+                        send({ type: "practise_again", sessionId: session.id, questions })
+                      }
+                    />
+                  )}
                   {session.briefing && (
                     <button type="button" className="btn small" onClick={() => startOver(session)}>
                       {s.startOver}

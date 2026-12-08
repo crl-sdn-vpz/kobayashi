@@ -59,6 +59,7 @@ export class SessionStore {
       created: created.toISOString(),
       status: "briefed",
       copiedFrom,
+      repeatQuestions: false,
     };
     const dir = this.#dir(id);
     mkdirSync(join(dir, "resources"), { recursive: true });
@@ -94,6 +95,37 @@ export class SessionStore {
 
   setStatus(id: string, status: Session["status"]): void {
     writeJson(join(this.#dir(id), "session.json"), { ...this.session(id), status });
+  }
+
+  /**
+   * Practise again: a new session with the same briefing, research and accepted plan, and no rounds
+   * run. No model work is needed to create it.
+   */
+  practiceCopy(id: string, repeatQuestions: boolean): Session {
+    const briefing = this.briefing(id);
+    const plan = this.plan(id);
+    if (!briefing || !plan) throw new KobayashiError(`session ${id} has no plan to practise again`);
+    const copy = this.create(briefing, id);
+    const session = { ...copy, repeatQuestions };
+    writeJson(join(this.#dir(copy.id), "session.json"), session);
+    this.savePlan(copy.id, { ...plan, status: "accepted" });
+    return this.session(copy.id);
+  }
+
+  /**
+   * The main questions asked in this round in the closest earlier session it was copied from that
+   * ran the round (latest attempt), in order; empty if none did.
+   */
+  previousQuestions(id: string, round: number): string[] {
+    for (let from = this.session(id).copiedFrom; from; from = this.session(from).copiedFrom) {
+      const events = this.events(from, round);
+      const attempt = events.slice(events.findLastIndex((e) => e.type === "round_started"));
+      const questions = attempt
+        .filter((e) => e.type === "interviewer_said" && e.kind === "question")
+        .map((e) => String(e.text));
+      if (questions.length > 0) return questions;
+    }
+    return [];
   }
 
   /** The briefing as submitted; null for sessions from before briefing.json existed. */

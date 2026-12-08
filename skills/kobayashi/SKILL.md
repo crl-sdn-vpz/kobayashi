@@ -46,7 +46,7 @@ call `listen` again. React to what it returns:
 | `plan_change_requested` | Revise the plan as asked (keep what they did not mention) and `plan_save` as `proposed` again. |
 | `plan_accepted` | Nothing to do: the user starts rounds from the page. |
 | `session_opened` | `session_load` it. No plan yet: plan it. A round started without a verdict was interrupted: offer, in the chat, to decide it from the log with `round_end`, or let them restart it from the page. |
-| `round_start_requested` | Read `interviewer.md` and `rounds/<type>.md`, call `round_start`, then `say` the opening line. |
+| `round_start_requested` | Read `interviewer.md` and `rounds/<type>.md`, call `round_start`, then `say` the opening line. The session may be a practice copy the page made (same plan, no planning needed): `round_start` has what you need. |
 | `session_ended` | The user ended the session in the page. One chat line: "Kobayashi session ended. Say "continue Kobayashi" to pick it up again." Then stop: no more tool calls, and do not call `listen`. |
 
 ## App mode
@@ -57,7 +57,10 @@ the simulator page and cannot read or answer the chat.
   restarts it from the page.
 - Never end your turn except after `session_ended`: ending it stops Kobayashi. After every step,
   call `listen` again.
-- Keep the one-line status messages: the command prints them in the terminal.
+- On `session_ended`, reply only "Session ended." (no summary, no "continue Kobayashi"): the
+  command stops as soon as you finish.
+- Keep the one-line status messages: the command prints them in the terminal. The command already
+  opened the page and printed its link, so do not repeat the URL.
 
 ## Planning
 
@@ -73,6 +76,10 @@ for the role and seniority. For `plan_save`:
   if the real loop has them; the page marks them "not available yet".
 
 ## A round (voice)
+
+If `round_start` returns `previousQuestions`, the user is practising with the same questions: ask
+those main questions word for word, in the same order. Follow-ups react to the new answers, as
+always. An empty list means the earlier session never ran this round: choose new questions.
 
 After `round_start` and the opening `say`, loop:
 - `say` with `kind`: `question` for a new main question, `follow_up` when probing the last

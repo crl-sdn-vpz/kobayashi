@@ -8,6 +8,7 @@ export const strings = {
   brand: "KOBAYASHI",
   nav: { briefing: "01 BRIEFING", plan: "02 PLAN", round: "03 ROUNDS", debrief: "04 DEBRIEF" },
   connection: {
+    starting: "Claude is starting · you can fill in the briefing",
     listening: "Claude idle · waiting for you · no tokens used",
     working: "Claude working · using tokens",
     stopped: "Session ended · Claude stopped · no tokens used",
@@ -55,7 +56,7 @@ export const strings = {
     sessions: "SAVED SESSIONS",
     noSessions: "No sessions yet.",
     continueSession: "Continue",
-    startOver: "Start over from this briefing",
+    startOver: "Start over with a new plan",
     copyNote: (name: string) =>
       `Starting over from "${name}". Change anything you like, then generate a new plan. The original session stays as it is, and its company research is reused.`,
     copyCancel: "Clear",
@@ -140,6 +141,27 @@ export const strings = {
     privacyRemote: "Speech recognition: Chrome sends your audio to Google to transcribe it.",
     noSpeech: "This browser has no speech recognition. Use Chrome.",
     micDenied: "Microphone access was refused. Allow it for this page and reload.",
+  },
+  practise: {
+    which: "Questions:",
+    same: "Same questions",
+    sameHelp:
+      "The interviewer asks the same main questions as last time, so you can practise answering them better.",
+    new: "New questions",
+    newHelp: "Same plan and signals, different questions.",
+    cancel: "Cancel",
+    round: "Practise again",
+    loop: "Practise the whole loop again",
+    loopHelp:
+      "A fresh copy of this session with the same plan: no new planning, so no tokens until you start a round.",
+    session: "Practise again (same plan)",
+  },
+  starting: {
+    mic: (n: number) => `Allow microphone access in your browser to start round ${n}.`,
+    round: (n: number) =>
+      `Starting round ${n}. Claude is preparing the interviewer; the round opens here in a moment.`,
+    micButton: "Waiting for the microphone…",
+    button: "Starting…",
   },
   debrief: {
     header: (n: number, title: string) =>

@@ -1,6 +1,8 @@
 import { type ClientMessage, type CurrentSession, RUNNABLE_ROUND_TYPES } from "@kobayashi/protocol";
 import { clock, seconds } from "../format.ts";
+import { PractiseAgain } from "../components/PractiseAgain.tsx";
 import { strings } from "../strings.ts";
+import { StartingBanner } from "./Plan.tsx";
 
 const s = strings.debrief;
 
@@ -9,10 +11,11 @@ interface DebriefProps {
   round: number;
   send: (message: ClientMessage) => void;
   onBack: () => void;
-  prepareAudio: () => Promise<boolean>;
+  startWith: (round: number, message: ClientMessage) => void;
+  micFor: number | null;
 }
 
-export function DebriefView({ current, round, send, onBack, prepareAudio }: DebriefProps) {
+export function DebriefView({ current, round, onBack, startWith, micFor }: DebriefProps) {
   const verdict = current.rounds[round - 1]?.verdict;
   if (!verdict) return null;
   const pass = verdict.verdict === "PASS";
@@ -26,6 +29,7 @@ export function DebriefView({ current, round, send, onBack, prepareAudio }: Debr
       (r, i) => current.rounds[i]?.state !== "done" && RUNNABLE_ROUND_TYPES.includes(r.type),
     ) ?? -1;
   const next = nextIndex >= 0 ? plan?.rounds[nextIndex] : undefined;
+  const busy = micFor !== null || current.startingRound !== null || current.active !== null;
 
   return (
     <main className="page">
@@ -93,21 +97,34 @@ export function DebriefView({ current, round, send, onBack, prepareAudio }: Debr
             ))}
           </ol>
         </div>
-        {next && !current.active && (
+        <StartingBanner micFor={micFor} starting={current.startingRound} />
+        {next && !busy && (
           <button
             type="button"
             className="btn primary"
-            onClick={async () => {
-              if (await prepareAudio())
-                send({
-                  type: "round_request",
-                  sessionId: current.session.id,
-                  round: nextIndex + 1,
-                });
-            }}
+            onClick={() =>
+              startWith(nextIndex + 1, {
+                type: "round_request",
+                sessionId: current.session.id,
+                round: nextIndex + 1,
+              })
+            }
           >
             {s.next(nextIndex + 1, next.title)}
           </button>
+        )}
+        {!busy && (
+          <PractiseAgain
+            label={strings.practise.round}
+            onPick={(questions) =>
+              startWith(round, {
+                type: "practise_again",
+                sessionId: current.session.id,
+                questions,
+                round,
+              })
+            }
+          />
         )}
         <button type="button" className="btn" onClick={onBack}>
           {s.back}

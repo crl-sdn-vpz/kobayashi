@@ -40,6 +40,17 @@ app = new App({
   appMode: APP_MODE,
 });
 
+/**
+ * Opens the page in the browser at most once a minute: the launcher's early open and Claude's
+ * ui_open must not stack up tabs while the first one is still loading.
+ */
+let lastOpenedAt = Number.NEGATIVE_INFINITY;
+async function openPage(url: string): Promise<boolean> {
+  if (!OPEN_BROWSER || performance.now() - lastOpenedAt < 60_000) return false;
+  lastOpenedAt = performance.now();
+  return openBrowser(url);
+}
+
 const deps: ToolDeps = {
   store,
   rounds,
@@ -50,7 +61,7 @@ const deps: ToolDeps = {
     get clientCount() {
       return ui.clientCount;
     },
-    open: OPEN_BROWSER ? openBrowser : async () => false,
+    open: openPage,
   },
   clock: systemClock,
 };
@@ -73,6 +84,15 @@ serveStdio(() => {
   }
   return server;
 });
+
+// App mode: serve and open the page right away, so it is up while Claude is still starting.
+if (APP_MODE) {
+  ui.url()
+    .then(openPage)
+    .catch((error: unknown) => {
+      process.stderr.write(`kobayashi: could not start the simulator page: ${String(error)}\n`);
+    });
+}
 
 // stdout carries the protocol; diagnostics go to stderr and never include session content.
 process.stderr.write(`kobayashi: sessions in ${KOBAYASHI_HOME}\n`);
