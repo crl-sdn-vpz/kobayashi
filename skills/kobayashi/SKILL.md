@@ -110,6 +110,8 @@ After `round_start` and the opening `say`, loop:
   answer, `other` for anything else. The page shows and speaks it. Then `listen`.
 - `answer`: a speech transcript, with `alternatives` (other readings). Interpret it as
   `interviewer.md` says, then continue as the playbook says.
+- If `say` returns `said: false`, the candidate started talking after what woke you: the line
+  was not said. Call `listen` for their answer; never repeat the line over them.
 - `no_start` (realistic pace only): the candidate did not start answering within 5 seconds.
   React as a real interviewer would, in one short `say`: the first time on a question, a nudge
   ("Take a moment. What's your first instinct?"); the second time, move to the next question.

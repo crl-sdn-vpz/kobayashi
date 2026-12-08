@@ -9,7 +9,7 @@ export function registerSay(server: McpServer, { rounds, app, page }: ToolDeps):
     {
       title: "Say",
       description:
-        "Say the interviewer's next line in the running round: the simulator page shows and speaks it. In text mode, also show the same line to the user in the chat.",
+        "Say the interviewer's next line in the running round: the simulator page shows and speaks it. In text mode, also show the same line to the user in the chat. If the candidate has started talking, the line is not said (`said: false`): call `listen` for their answer instead.",
       inputSchema: z.object({
         sessionId: sessionIdSchema,
         text: z.string().min(1).describe("Exactly what the interviewer says, as it will be spoken"),
@@ -22,10 +22,20 @@ export function registerSay(server: McpServer, { rounds, app, page }: ToolDeps):
     ({ sessionId, text, kind }) =>
       respond(() => {
         const { run } = rounds.get(sessionId);
+        // The candidate started talking after what woke the model (a missed start, a quiet
+        // spell): speaking now would talk over them. Closing lines are always said.
+        if (run.candidateTalking() && !run.isEnding() && !run.isTimeUp())
+          return {
+            said: false,
+            reason:
+              "The candidate started talking: your line was not said. Call listen for their answer.",
+            remainingSeconds: run.remainingSeconds(),
+          };
         run.say(text, kind);
         app.speak(text);
         app.publish();
         return {
+          said: true,
           remainingSeconds: run.remainingSeconds(),
           timeUp: run.isTimeUp(),
           pagesConnected: page.clientCount,

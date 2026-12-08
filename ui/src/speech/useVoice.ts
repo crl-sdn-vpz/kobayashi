@@ -109,12 +109,13 @@ export function useVoice({ active, speaker, send, ending, compose }: VoiceOption
     setInterim("");
     const delay = startDelay.current;
     startDelay.current = null;
-    if (!answer) return;
-    send(
-      composeRef.current
-        ? composeRef.current(answer, delay)
-        : { type: "answer", ...answer, ...(delay !== null ? { startDelayMs: delay } : {}) },
-    );
+    if (answer)
+      send(
+        composeRef.current
+          ? composeRef.current(answer, delay)
+          : { type: "answer", ...answer, ...(delay !== null ? { startDelayMs: delay } : {}) },
+      );
+    send({ type: "talk", talking: false });
   }, [send]);
 
   const discard = useCallback(() => {
@@ -122,7 +123,8 @@ export function useVoice({ active, speaker, send, ending, compose }: VoiceOption
     startDelay.current = null;
     setSendAt(null);
     setInterim("");
-  }, []);
+    send({ type: "talk", talking: false });
+  }, [send]);
 
   const startTalking = useCallback(() => {
     if (endingRef.current || !ptt || ptt.active) return;
@@ -134,20 +136,20 @@ export function useVoice({ active, speaker, send, ending, compose }: VoiceOption
     holding.current = true;
     setTalking(true);
     ptt.start();
-    // Coding rounds time the quiet: talking, however long, is not quiet.
-    if (active.type === "coding") send({ type: "talk", talking: true });
-  }, [ptt, speaker, active.type, send]);
+    // The candidate's turn: never quiet, and the interviewer's next line waits until it ends.
+    send({ type: "talk", talking: true });
+  }, [ptt, speaker, send]);
 
   const stopTalking = useCallback(async () => {
     if (!holding.current) return;
     holding.current = false;
     setTalking(false);
-    if (active.type === "coding") send({ type: "talk", talking: false });
-    if (!ptt?.active) return;
-    const segment = await ptt.stop();
+    const segment = ptt?.active ? await ptt.stop() : null;
     if (segment) segments.current.push(segment);
-    setSendAt(performance.now() + SEND_AFTER_MS);
-  }, [ptt, active.type, send]);
+    // The turn lasts until the answer is sent or discarded; with nothing heard, it ends now.
+    if (segments.current.length > 0) setSendAt(performance.now() + SEND_AFTER_MS);
+    else send({ type: "talk", talking: false });
+  }, [ptt, send]);
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {

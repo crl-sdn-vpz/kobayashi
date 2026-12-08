@@ -81,7 +81,7 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
     selection: z.array(z.string().max(100)).max(5000),
     image: boardImageSchema.nullable(),
   }),
-  /** The candidate pressed or released the talk key (coding rounds time the quiet from it). */
+  /** The candidate started talking, or their turn ended (answer sent or discarded): the interviewer waits for it, and coding rounds time the quiet from it. */
   z.object({ type: z.literal("talk"), talking: z.boolean() }),
   /** Coding rounds: the candidate explains a piece of code (or all of it, with no selection). */
   z.object({
