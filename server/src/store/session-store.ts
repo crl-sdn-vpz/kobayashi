@@ -1,0 +1,208 @@
+import { randomBytes } from "node:crypto";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import { KobayashiError } from "../errors.ts";
+import {
+  type Briefing,
+  type Plan,
+  planSchema,
+  SESSION_ID,
+  type Session,
+  type StoredEvent,
+  sessionSchema,
+  storedEventSchema,
+} from "./schemas.ts";
+
+export type RoundState = "not_started" | "started" | "done";
+
+export interface Source {
+  title?: string | undefined;
+  url: string;
+}
+
+/**
+ * Plain-file storage under `<home>/sessions/<id>/` (KICKOFF.md "Session files").
+ * `rounds/<n>/events.jsonl` is append-only and is the source of truth for a round.
+ */
+export class SessionStore {
+  readonly #sessionsDir: string;
+  readonly #now: () => Date;
+
+  constructor(home: string, now: () => Date = () => new Date()) {
+    this.#sessionsDir = join(home, "sessions");
+    this.#now = now;
+  }
+
+  create(briefing: Briefing): Session {
+    const created = this.#now();
+    const slug = slugify(briefing.company ?? briefing.role);
+    const id = `${created.toISOString().slice(0, 10)}-${slug}-${randomBytes(2).toString("hex")}`;
+    const session: Session = {
+      id,
+      role: briefing.role,
+      seniority: briefing.seniority,
+      company: briefing.company ?? null,
+      created: created.toISOString(),
+      status: "briefed",
+      copiedFrom: null,
+    };
+    const dir = this.#dir(id);
+    mkdirSync(join(dir, "resources"), { recursive: true });
+    writeJson(join(dir, "session.json"), session);
+    writeFileSync(join(dir, "briefing.md"), renderBriefing(briefing));
+    if (briefing.links?.length)
+      writeFileSync(join(dir, "resources", "links.md"), renderLinks("Links", briefing.links));
+    return session;
+  }
+
+  list(): Session[] {
+    if (!existsSync(this.#sessionsDir)) return [];
+    return readdirSync(this.#sessionsDir)
+      .filter(
+        (name) =>
+          SESSION_ID.test(name) && existsSync(join(this.#sessionsDir, name, "session.json")),
+      )
+      .map((name) => this.session(name))
+      .sort((a, b) => b.created.localeCompare(a.created));
+  }
+
+  session(id: string): Session {
+    const file = join(this.#dir(id), "session.json");
+    if (!existsSync(file))
+      throw new KobayashiError(`no session "${id}"; call session_list to see sessions`);
+    return sessionSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+  }
+
+  setStatus(id: string, status: Session["status"]): void {
+    writeJson(join(this.#dir(id), "session.json"), { ...this.session(id), status });
+  }
+
+  readText(id: string, file: "briefing.md" | "research.md"): string | null {
+    const path = join(this.#dir(id), file);
+    return existsSync(path) ? readFileSync(path, "utf8") : null;
+  }
+
+  saveResearch(id: string, findings: string, sources: Source[]): string {
+    this.session(id);
+    const path = join(this.#dir(id), "research.md");
+    writeFileSync(path, `${findings.trim()}\n\n${renderLinks("Sources", sources)}`);
+    return path;
+  }
+
+  plan(id: string): Plan | null {
+    const path = join(this.#dir(id), "plan.json");
+    return existsSync(path) ? planSchema.parse(JSON.parse(readFileSync(path, "utf8"))) : null;
+  }
+
+  savePlan(id: string, plan: Plan): string {
+    this.session(id);
+    const started = this.roundStates(id).findIndex((s) => s !== "not_started");
+    if (started >= 0)
+      throw new KobayashiError(`the plan is locked: round ${started + 1} has already started`);
+    const path = join(this.#dir(id), "plan.json");
+    writeJson(path, plan);
+    this.setStatus(id, "planned");
+    return path;
+  }
+
+  /** State of each planned round, in plan order. */
+  roundStates(id: string): RoundState[] {
+    const plan = this.plan(id);
+    if (!plan) return [];
+    return plan.rounds.map((_, i) => {
+      const dir = this.roundDir(id, i + 1);
+      if (existsSync(join(dir, "verdict.json"))) return "done";
+      return existsSync(join(dir, "events.jsonl")) ? "started" : "not_started";
+    });
+  }
+
+  roundDir(id: string, round: number): string {
+    return join(this.#dir(id), "rounds", String(round));
+  }
+
+  appendEvent(
+    id: string,
+    round: number,
+    event: { type: string; elapsedMs: number; [key: string]: unknown },
+  ): StoredEvent {
+    const dir = this.roundDir(id, round);
+    mkdirSync(dir, { recursive: true });
+    const stored = {
+      seq: this.events(id, round).length + 1,
+      t: this.#now().toISOString(),
+      ...event,
+    };
+    appendFileSync(join(dir, "events.jsonl"), `${JSON.stringify(stored)}\n`);
+    return stored;
+  }
+
+  events(id: string, round: number): StoredEvent[] {
+    const path = join(this.roundDir(id, round), "events.jsonl");
+    if (!existsSync(path)) return [];
+    return readFileSync(path, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => storedEventSchema.parse(JSON.parse(line)));
+  }
+
+  verdict(id: string, round: number): unknown {
+    const path = join(this.roundDir(id, round), "verdict.json");
+    return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null;
+  }
+
+  saveVerdict(id: string, round: number, verdict: unknown): string {
+    const path = join(this.roundDir(id, round), "verdict.json");
+    if (existsSync(path)) throw new KobayashiError(`round ${round} already has a verdict`);
+    writeJson(path, verdict);
+    return path;
+  }
+
+  #dir(id: string): string {
+    if (!SESSION_ID.test(id)) throw new KobayashiError(`"${id}" is not a Kobayashi session id`);
+    return join(this.#sessionsDir, id);
+  }
+}
+
+function slugify(text: string): string {
+  const slug = text
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40)
+    .replace(/-+$/, "");
+  return slug || "session";
+}
+
+function writeJson(path: string, data: unknown): void {
+  writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`);
+}
+
+function renderLinks(heading: string, links: Source[]): string {
+  const lines = links.map((l) => `- ${l.title ? `[${l.title}](${l.url})` : l.url}`);
+  return `## ${heading}\n\n${lines.length ? lines.join("\n") : "- none"}\n`;
+}
+
+function renderBriefing(b: Briefing): string {
+  const parts = [
+    "# Briefing",
+    "",
+    `ROLE: ${b.role}`,
+    `SENIORITY: ${b.seniority}`,
+    `COMPANY: ${b.company ?? "none"}`,
+  ];
+  if (b.jobDescription) parts.push("", "## Job description", "", b.jobDescription.trim());
+  if (b.topics?.length) parts.push("", "## Topics", "", ...b.topics.map((t) => `- ${t}`));
+  if (b.knownQuestions?.length)
+    parts.push("", "## Known questions", "", ...b.knownQuestions.map((q) => `- ${q}`));
+  if (b.notes) parts.push("", "## Notes", "", b.notes.trim());
+  if (b.links?.length) parts.push("", "Links saved in resources/links.md.");
+  return `${parts.join("\n")}\n`;
+}

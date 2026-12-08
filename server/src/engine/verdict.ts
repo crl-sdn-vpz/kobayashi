@@ -1,0 +1,66 @@
+import type { PlannedRound, StoredEvent, VerdictInput } from "../store/schemas.ts";
+
+const normalize = (text: string) =>
+  text.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim();
+
+/** A quote may skip words with "..." or "…"; every fragment must appear, in order, in one answer. */
+function quoteAppearsIn(quote: string, answer: string): boolean {
+  const fragments = normalize(quote)
+    .replace(/^["']|["']$/g, "")
+    .split(/\.\.\.|…/)
+    .map((f) => f.trim())
+    .filter(Boolean);
+  let from = 0;
+  for (const fragment of fragments) {
+    const at = answer.indexOf(fragment, from);
+    if (at < 0) return false;
+    from = at + fragment.length;
+  }
+  return fragments.length > 0;
+}
+
+/**
+ * Checks a verdict against the round's plan and log. Returns problems the model must fix; empty
+ * means the verdict is consistent. It never decides the verdict, only that it follows the rules.
+ */
+export function checkVerdict(
+  round: PlannedRound,
+  events: StoredEvent[],
+  input: VerdictInput,
+): string[] {
+  const problems: string[] = [];
+  const planned = new Map(round.signals.map((s) => [s.id, s]));
+  const seen = new Set<string>();
+  const answers = events
+    .filter((e) => e.type === "answer" && typeof e.text === "string")
+    .map((e) => normalize(String(e.text)));
+
+  for (const result of input.signals) {
+    if (!planned.has(result.id)) problems.push(`unknown signal "${result.id}"`);
+    if (seen.has(result.id)) problems.push(`signal "${result.id}" is listed twice`);
+    seen.add(result.id);
+    if (result.met && result.evidence.length === 0)
+      problems.push(`signal "${result.id}" is met but has no evidence`);
+    for (const { quote } of result.evidence) {
+      if (!answers.some((answer) => quoteAppearsIn(quote, answer))) {
+        problems.push(
+          `signal "${result.id}": quote not found in the candidate's answers: "${quote}"`,
+        );
+      }
+    }
+  }
+  for (const id of planned.keys()) if (!seen.has(id)) problems.push(`signal "${id}" has no result`);
+
+  const unmetMustHaves = input.signals
+    .filter((r) => !r.met && planned.get(r.id)?.mustHave)
+    .map((r) => r.id);
+  const expected = unmetMustHaves.length > 0 ? "REJECTED" : "PASS";
+  if (problems.length === 0 && input.verdict !== expected) {
+    problems.push(
+      expected === "REJECTED"
+        ? `verdict must be REJECTED: unmet must-have signals ${unmetMustHaves.join(", ")}`
+        : "verdict must be PASS: every must-have signal is met",
+    );
+  }
+  return problems;
+}
