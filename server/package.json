@@ -2,5 +2,17 @@
   "name": "@kobayashi/server",
   "private": true,
   "type": "module",
-  "description": "Kobayashi local MCP server (stdio) and HTTP/WebSocket server for the UI. Built in M1."
+  "description": "Kobayashi local MCP server (stdio). HTTP/WebSocket for the UI arrives in M2.",
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/kobayashi.mjs --log-level=warning",
+    "test": "node --test \"src/**/*.test.ts\"",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
 }

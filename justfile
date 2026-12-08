@@ -9,7 +9,15 @@ setup:
     pnpm install
 
 # Everything that must pass before saying "done"
-check: fmt-check lint typecheck test
+check: fmt-check lint typecheck test build
+
+# Bundle the MCP server into server/dist/kobayashi.mjs (what the plugin runs)
+build:
+    pnpm --filter @kobayashi/server build
+
+# Start Claude Code with this repo loaded as the Kobayashi plugin
+play *args: build
+    claude --plugin-dir . {{ args }}
 
 fmt:
     pnpm run fmt

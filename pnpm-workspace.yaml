@@ -5,3 +5,8 @@ packages:
 
 # Supply-chain guard: only resolve versions published at least 7 days ago (minutes).
 minimumReleaseAge: 10080
+
+# Dependencies allowed to run install scripts. esbuild's only checks its binary, which pnpm installs
+# through its platform package anyway.
+allowBuilds:
+  esbuild: false
