@@ -22,6 +22,31 @@ function setup(minutes = 10) {
   return { clock, run, events, types };
 }
 
+function codingSetup(minutes = 45) {
+  const clock = new FakeClock();
+  const events: RoundEventInput[] = [];
+  const run = new RoundRun(
+    {
+      clock,
+      durationMs: minutes * MINUTE,
+      log: (event) => events.push(event),
+      coding: {
+        problem: {
+          title: "Rate limiter",
+          statement: "Allow N requests per window.",
+          requirements: [],
+          language: "python",
+          starterCode: "def allow(client, now):\n    pass",
+        },
+        nudgeAfterMs: 10 * MINUTE,
+      },
+    },
+    "coding",
+    minutes,
+  );
+  return { clock, run, events, types: () => events.map((e) => e.type) };
+}
+
 describe("RoundRun", () => {
   it("logs the start and counts down remaining time", async () => {
     const { clock, run, types } = setup(10);
@@ -150,5 +175,79 @@ describe("RoundRun", () => {
     run.end("PASS", "interviewer");
     await clock.advance(2 * MINUTE);
     assert.deepEqual(types(), ["round_started", "round_ended"]);
+  });
+
+  it("sends a checkpoint with the selected lines and the diff since the last one", async () => {
+    const { run, types } = codingSetup();
+    const v1 = "def allow(client, now):\n    q = hits[client]\n    return True";
+    run.checkpoint(typed("I keep a queue per client."), v1, "python", { startLine: 2, endLine: 9 });
+    const first = await run.listen(new AbortController().signal);
+    assert.equal(first.type, "checkpoint");
+    assert.ok(first.type === "checkpoint");
+    assert.deepEqual(first.selection, {
+      startLine: 2,
+      endLine: 3,
+      code: "2|     q = hits[client]\n3|     return True",
+    });
+    assert.equal(
+      first.diffSinceCheckpoint,
+      "@@ -1,2 +1,3 @@\n def allow(client, now):\n-    pass\n+    q = hits[client]\n+    return True",
+    );
+    assert.equal(first.totalLines, 3);
+
+    run.updateCode(`${v1}\n# done`, "python");
+    run.checkpoint(typed("That's all."), `${v1}\n# done`, "python", null);
+    const second = await run.listen(new AbortController().signal);
+    assert.ok(second.type === "checkpoint" && second.selection === null);
+    assert.equal(
+      second.diffSinceCheckpoint,
+      "@@ -2,2 +2,3 @@\n     q = hits[client]\n     return True\n+# done",
+    );
+    assert.equal(run.codingState()?.checkpoints, 2);
+    assert.deepEqual(run.codeArtifact(), {
+      language: "python",
+      code: "1| def allow(client, now):\n2|     q = hits[client]\n3|     return True\n4| # done",
+      totalLines: 4,
+    });
+    assert.deepEqual(types(), ["round_started", "problem_set", "checkpoint", "checkpoint"]);
+  });
+
+  it("asks for a checkpoint after ten quiet minutes, then ten minutes after the nudge", async () => {
+    const { clock, run, types } = codingSetup();
+    const signal = new AbortController().signal;
+    let result = run.listen(signal);
+    await clock.advance(10 * MINUTE);
+    const nudge = await result;
+    assert.equal(nudge.type, "nudge_due");
+    assert.ok(nudge.type === "nudge_due" && nudge.minutesSinceCheckpoint === 10);
+
+    result = run.listen(signal);
+    await clock.advance(5 * MINUTE);
+    run.checkpoint(typed("Here."), "x = 1", "python", null);
+    assert.equal((await result).type, "checkpoint");
+
+    result = run.listen(signal);
+    await clock.advance(9 * MINUTE);
+    await settle();
+    run.updateCode("x = 2", "python");
+    await clock.advance(MINUTE);
+    const again = await result;
+    assert.ok(
+      again.type === "nudge_due" && again.diffSinceCheckpoint === "@@ -1,1 +1,1 @@\n-x = 1\n+x = 2",
+    );
+    assert.deepEqual(types().slice(2), ["nudge_due", "checkpoint", "nudge_due"]);
+  });
+
+  it("returns the final code once the candidate ends the round, and logs it once", async () => {
+    const { run, types } = codingSetup();
+    run.updateCode("print('hi')", "python");
+    run.endByUser();
+    const ended = await run.listen(new AbortController().signal);
+    assert.ok(ended.type === "ended_by_user");
+    assert.deepEqual(ended.finalCode?.code, "1| print('hi')");
+    assert.equal((await run.listen(new AbortController().signal)).type, "ended_by_user");
+    run.updateCode("changed after the end", "python");
+    assert.equal(run.codingState()?.code, "print('hi')");
+    assert.deepEqual(types().slice(2), ["ended_by_user", "final_code"]);
   });
 });

@@ -1,3 +1,18 @@
+const EXTENSIONS: Record<string, string> = {
+  python: "py",
+  typescript: "ts",
+  javascript: "js",
+  java: "java",
+  go: "go",
+  cpp: "cpp",
+  csharp: "cs",
+  rust: "rs",
+  kotlin: "kt",
+  swift: "swift",
+  ruby: "rb",
+  php: "php",
+};
+
 /**
  * Every user-facing string and the speech locale, in one place, so another language can be added
  * later (KICKOFF: English only in v1).
@@ -107,6 +122,53 @@ export const strings = {
     sendChange: "Send request",
     changeSent: "Sent. The interviewer is revising the plan.",
     micNote: "Starting a round asks for your microphone.",
+  },
+  coding: {
+    header: (n: number, title: string) =>
+      `ROUND ${String(n).padStart(2, "0")} · ${title.toUpperCase()} · CODE + VOICE`,
+    checkpoints: (n: number) => (n === 0 ? "NO CHECKPOINT YET" : `CHECKPOINTS · ${n}`),
+    end: "Submit and end",
+    endConfirm:
+      "Submit your code and end this round now? The interviewer will review the code as it is and decide the verdict.",
+    problem: "THE PROBLEM",
+    noProblem: "The interviewer is about to describe the problem.",
+    nudgeNote: (min: number) =>
+      `Explain your code at checkpoints as you go. After ${min} minutes without one, the interviewer asks for one.`,
+    fileName: (lang: string) => `solution.${EXTENSIONS[lang] ?? "txt"}`,
+    languages: {
+      python: "Python",
+      typescript: "TypeScript",
+      javascript: "JavaScript",
+      java: "Java",
+      go: "Go",
+      cpp: "C++",
+      csharp: "C#",
+      rust: "Rust",
+      kotlin: "Kotlin",
+      swift: "Swift",
+      ruby: "Ruby",
+      php: "PHP",
+    } as Record<string, string>,
+    noCheckpointYet: (min: number) => `No checkpoint yet · ${min} min in`,
+    sinceCheckpoint: (min: number) => `Last checkpoint ${min} min ago`,
+    selectHint: "Select lines to explain one piece, or explain the whole file.",
+    selected: (r: { startLine: number; endLine: number }) =>
+      r.startLine === r.endLine
+        ? `Line ${r.startLine} selected`
+        : `Lines ${r.startLine}–${r.endLine} selected`,
+    checkpointPiece: "Checkpoint: explain this piece",
+    checkpointAll: "Checkpoint: explain my code",
+    explainNow: (r: { startLine: number; endLine: number } | null) =>
+      `Checkpoint on ${r ? (r.startLine === r.endLine ? `line ${r.startLine}` : `lines ${r.startLine}–${r.endLine}`) : "the whole file"}: hold Ctrl+Space and explain it.`,
+    sendSilently: "Send without explaining",
+    cancel: "Cancel",
+    now: "INTERVIEWER · NOW",
+    hold: "Hold Ctrl+Space to talk (Space outside the editor)",
+    talking: "Listening… release to finish this part",
+    checkpointLabel: (r: { startLine: number; endLine: number } | null) =>
+      `CHECKPOINT · ${r ? (r.startLine === r.endLine ? `LINE ${r.startLine}` : `LINES ${r.startLine}–${r.endLine}`) : "WHOLE FILE"}`,
+    editorLoading: "Loading the editor…",
+    editorFailed: "The code editor failed to load. Reload the page.",
   },
   round: {
     header: (n: number, title: string) =>

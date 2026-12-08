@@ -11,7 +11,7 @@ export function registerListen(server: McpServer, { rounds, inbox, app }: ToolDe
     {
       title: "Listen",
       description:
-        "Wait, with no time limit, for what the user does next and return it. Waiting uses no tokens; if Claude Code moves this call to the background, end your turn and you will be resumed with the result. During a round: answer (with speech alternatives and startDelayMs), no_start (realistic pace: no answer started in time), ended_by_user, time_up. Between rounds, from the simulator page: briefing_submitted, session_opened, plan_accepted, plan_change_requested, round_start_requested, session_ended (stop: make no further calls). In text mode, pass the user's reply verbatim as `answer`.",
+        "Wait, with no time limit, for what the user does next and return it. Waiting uses no tokens; if Claude Code moves this call to the background, end your turn and you will be resumed with the result. During a round: answer (with speech alternatives and startDelayMs), no_start (realistic pace: no answer started in time), ended_by_user, time_up. Coding rounds add checkpoint (the candidate's explanation, the selected lines and the diff since the last checkpoint), nudge_due (no checkpoint for a while: ask for one) and finalCode on time_up and ended_by_user. Between rounds, from the simulator page: briefing_submitted, session_opened, plan_accepted, plan_change_requested, round_start_requested, session_ended (stop: make no further calls). In text mode, pass the user's reply verbatim as `answer`.",
       inputSchema: z.object({
         sessionId: sessionIdSchema.optional(),
         answer: z

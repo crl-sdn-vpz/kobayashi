@@ -35,6 +35,13 @@ const plan: Plan = {
       focus: "rate limiter",
       signals: [{ id: "works", description: "working code", mustHave: true }],
     },
+    {
+      type: "whiteboard",
+      title: "Design",
+      minutes: 60,
+      focus: "notifications",
+      signals: [{ id: "scale", description: "scales", mustHave: true }],
+    },
   ],
 };
 
@@ -96,12 +103,12 @@ describe("App", () => {
       /only a proposed plan/,
     );
     assert.throws(
-      () => app.handle({ type: "round_request", sessionId: id, round: 2 }),
-      /coding rounds are not available/,
+      () => app.handle({ type: "round_request", sessionId: id, round: 3 }),
+      /whiteboard rounds are not available/,
     );
     assert.throws(
-      () => app.handle({ type: "round_request", sessionId: id, round: 3 }),
-      /no round 3/,
+      () => app.handle({ type: "round_request", sessionId: id, round: 4 }),
+      /no round 4/,
     );
     app.handle({ type: "round_request", sessionId: id, round: 1 });
     assert.deepEqual(await next(), { type: "round_start_requested", sessionId: id, round: 1 });
@@ -206,6 +213,41 @@ describe("App", () => {
       sessionId: copyId,
       round: 1,
     });
+  });
+
+  it("keeps the editor's code and shows checkpoints in the transcript", async () => {
+    const { app, rounds, clock, store, submit } = setup();
+    const id = submit();
+    store.savePlan(id, { ...plan, status: "accepted" });
+    const run = new RoundRun(
+      {
+        clock,
+        durationMs: 45 * 60_000,
+        log: (e, t) => store.appendEvent(id, 2, { ...e, elapsedMs: t }),
+        coding: {
+          problem: { title: "Limiter", statement: "Limit.", requirements: [], language: "go" },
+          nudgeAfterMs: 600_000,
+        },
+      },
+      "coding",
+      45,
+    );
+    rounds.start({ sessionId: id, round: 2, run });
+    app.handle({ type: "code_update", code: "package main", language: "go" });
+    assert.equal(app.state().current?.active?.coding?.code, "package main");
+    app.handle({
+      type: "checkpoint",
+      text: "This is the package line.",
+      alternatives: [],
+      speakingMs: 2000,
+      code: "package main\n",
+      language: "go",
+      selection: { startLine: 1, endLine: 1 },
+    });
+    const active = app.state().current?.active;
+    assert.equal(active?.coding?.checkpoints, 1);
+    assert.deepEqual(active?.transcript.at(-1)?.checkpoint, { startLine: 1, endLine: 1 });
+    assert.equal((await run.listen(new AbortController().signal)).type, "checkpoint");
   });
 
   it("records a missed start and how fast answers started", async () => {

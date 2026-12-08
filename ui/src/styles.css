@@ -985,3 +985,159 @@ span.btn.working-line {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* Coding round: problem · editor · interviewer */
+.coding {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(240px, 300px) minmax(0, 1fr) minmax(280px, 340px);
+  min-height: 0;
+  height: calc(100vh - 81px);
+}
+.coding .problem {
+  padding: 28px;
+  border-right: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+}
+.coding .problem h1 {
+  font-size: 24px;
+  line-height: 1.2;
+  margin: 0;
+}
+.coding .problem .statement {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.coding .problem ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.nudge-note {
+  margin: auto 0 0;
+  padding: 14px 16px;
+  border-radius: 8px;
+  border: 1px dashed var(--rule);
+  color: var(--muted);
+  font-size: 13px;
+}
+.code-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.code-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--rule);
+  font-family: var(--display);
+  font-size: 13px;
+  color: var(--muted);
+}
+.code-toolbar select {
+  font: inherit;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+.code-editor {
+  flex: 1;
+  min-height: 0;
+  background: var(--panel);
+  position: relative;
+}
+.editor-loading {
+  padding: 20px 24px;
+  margin: 0;
+}
+.checkpoint-lines {
+  background: var(--highlight);
+}
+.code-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--rule);
+  font-size: 13px;
+}
+.checkpoint-note {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--highlight);
+  font-weight: 600;
+  animation: enter 0.2s ease-out;
+}
+.coding > aside {
+  border-left: 1px solid var(--rule);
+  background: var(--panel);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overflow-y: auto;
+}
+.now-card {
+  padding: 14px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--primary);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.now-card p {
+  margin: 0;
+}
+.talk-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+}
+.presence.small {
+  width: 56px;
+  height: 56px;
+}
+.presence.small > div {
+  width: 44px;
+  height: 44px;
+  gap: 3px;
+}
+.presence.small span {
+  width: 3px;
+  height: 8px;
+}
+.presence.small[data-speaking="true"] span {
+  animation-name: bar-small;
+}
+@keyframes bar-small {
+  from {
+    height: 8px;
+  }
+  to {
+    height: 24px;
+  }
+}
+.mic.small {
+  width: 56px;
+  height: 56px;
+  flex: none;
+}
+.presence-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}

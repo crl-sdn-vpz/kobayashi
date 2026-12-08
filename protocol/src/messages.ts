@@ -4,6 +4,11 @@ import {
   type Pace,
   alternativeSchema,
   briefingSchema,
+  CODE_LANGUAGES,
+  type CodeLanguage,
+  type LineRange,
+  lineRangeSchema,
+  type Problem,
   type Plan,
   type RoundType,
   type SayKind,
@@ -40,6 +45,22 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
     startDelayMs: z.number().int().min(0).optional(),
   }),
   z.object({ type: z.literal("no_start"), afterMs: z.number().int().min(0) }),
+  /** Coding rounds: the editor's content, sent shortly after the candidate stops typing. */
+  z.object({
+    type: z.literal("code_update"),
+    code: z.string().max(200_000),
+    language: z.enum(CODE_LANGUAGES),
+  }),
+  /** Coding rounds: the candidate explains a piece of code (or all of it, with no selection). */
+  z.object({
+    type: z.literal("checkpoint"),
+    text: z.string().trim().max(20_000),
+    alternatives: z.array(alternativeSchema).max(5),
+    speakingMs: z.number().int().min(0),
+    code: z.string().max(200_000),
+    language: z.enum(CODE_LANGUAGES),
+    selection: lineRangeSchema.nullable(),
+  }),
   z.object({ type: z.literal("end_round") }),
   z.object({
     type: z.literal("practise_again"),
@@ -62,6 +83,18 @@ export interface TranscriptEntry {
   kind?: SayKind;
   speakingMs?: number;
   startDelayMs?: number;
+  /** Set on a coding checkpoint: the lines explained, or null for the whole file. */
+  checkpoint?: LineRange | null;
+}
+
+export interface CodingState {
+  problem: Problem | null;
+  code: string;
+  language: CodeLanguage;
+  checkpoints: number;
+  /** Time since the last checkpoint (or the start) when this state was sent. */
+  sinceCheckpointMs: number;
+  nudgeAfterMs: number;
 }
 
 export interface SessionSummary extends Session {
@@ -83,6 +116,8 @@ export interface ActiveRoundState {
   questions: number;
   vocabulary: string[];
   transcript: TranscriptEntry[];
+  /** Coding rounds only. */
+  coding: CodingState | null;
 }
 
 export interface CurrentSession {
