@@ -31,8 +31,10 @@ build:
     pnpm --filter @kobayashi/server build
 
 # Start Claude Code with this repo loaded as the Kobayashi plugin
+# Interactive Claude Code with this plugin, always on the claude.ai login (never an API key).
 play *args: build
-    claude --plugin-dir . {{ args }}
+    node bin/claude-login.mjs
+    env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN claude --plugin-dir . {{ args }}
 
 fmt:
     pnpm run fmt

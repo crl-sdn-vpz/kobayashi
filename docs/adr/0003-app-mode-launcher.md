@@ -35,8 +35,11 @@ Option 1.
   briefing, which waits in the inbox. The browser is opened at most once a minute, so the early
   open and Claude's `ui_open` never stack tabs. The launcher prints the link only once the page
   answers, and shows a spinner until Claude's first status line.
-- If `ANTHROPIC_API_KEY` is set, Claude Code uses it instead of the claude.ai login; the launcher
-  says so once and hides Claude Code's unrelated connectors warning.
+- Kobayashi always runs on the user's claude.ai login, never on an API key. An exported
+  `ANTHROPIC_API_KEY` (or `ANTHROPIC_AUTH_TOKEN`) would make Claude Code bill the API instead, so
+  the launcher and `just play` drop both before starting `claude`, and `bin/claude-login.mjs`
+  checks `claude auth status` first: if Claude Code is not logged in to claude.ai, the command
+  stops and says to run `claude` and `/login`. It never falls back to the API.
 - `just install` links the launcher as `kobayashi` in ~/.local/bin. Packaging for other people
   (npm package or plugin marketplace) is future work; the launcher only needs Node and `claude`.
 
