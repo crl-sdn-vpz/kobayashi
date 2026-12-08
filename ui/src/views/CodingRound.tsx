@@ -5,7 +5,7 @@ import type {
   CodingState,
   LineRange,
 } from "@kobayashi/protocol";
-import { CODE_LANGUAGES } from "@kobayashi/protocol";
+import { CODE_LANGUAGES, QUIET_WARNING_MS } from "@kobayashi/protocol";
 import { useEffect, useRef, useState } from "react";
 import { CodeEditor } from "../editor/CodeEditor.tsx";
 import type { AssembledAnswer } from "../speech/answer.ts";
@@ -43,15 +43,16 @@ export function CodingMain({
 }: CodingProps) {
   const [language, setLanguage] = useState<CodeLanguage>(coding.language);
   const [selection, setSelection] = useState<LineRange | null>(null);
+  const [autocomplete, setAutocomplete] = useState(coding.autocomplete);
   // The checkpoint waiting for the candidate's explanation; null selection means the whole file.
   const [pending, setPending] = useState<{ selection: LineRange | null } | null>(null);
   const code = useRef(coding.code);
   const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const sync = (lang: CodeLanguage) => {
+  const sync = (lang: CodeLanguage, assist: boolean) => {
     if (syncTimer.current) clearTimeout(syncTimer.current);
     syncTimer.current = null;
-    send({ type: "code_update", code: code.current, language: lang });
+    send({ type: "code_update", code: code.current, language: lang, autocomplete: assist });
   };
   useEffect(() => () => clearTimeout(syncTimer.current ?? undefined), []);
 
@@ -66,6 +67,7 @@ export function CodingMain({
       code: code.current,
       language,
       selection: pending?.selection ?? null,
+      autocomplete,
     };
     setPending(null);
     return message;
@@ -75,12 +77,16 @@ export function CodingMain({
   useEffect(() => {
     setCompose(pending ? (answer) => checkpoint(answer.text, answer) : undefined);
     return () => setCompose(undefined);
-  }, [pending, language]);
+  }, [pending, language, autocomplete]);
 
   const since = ending
     ? coding.sinceCheckpointMs
     : coding.sinceCheckpointMs + (voice.now - receivedAt);
   const minutes = Math.floor(since / 60_000);
+  // Talking, or an answer about to be sent, is not quiet; otherwise count on from the server's figure.
+  const speakingNow = voice.talking || voice.sendAt !== null || voice.speaking;
+  const quiet = ending || speakingNow ? 0 : coding.quietMs + (voice.now - receivedAt);
+  const quietLeft = coding.quietAfterMs - quiet;
   const lastLine = [...active.transcript].reverse().find((t) => t.speaker === "interviewer");
   const problem = coding.problem;
 
@@ -117,7 +123,7 @@ export function CodingMain({
               onChange={(e) => {
                 const next = e.target.value as CodeLanguage;
                 setLanguage(next);
-                sync(next);
+                sync(next, autocomplete);
               }}
             >
               {CODE_LANGUAGES.map((l) => (
@@ -126,6 +132,18 @@ export function CodingMain({
                 </option>
               ))}
             </select>
+            <label className="assist-toggle" title={s.autocompleteHelp}>
+              <input
+                type="checkbox"
+                checked={autocomplete}
+                disabled={ending}
+                onChange={(e) => {
+                  setAutocomplete(e.target.checked);
+                  sync(language, e.target.checked);
+                }}
+              />
+              {s.autocomplete}
+            </label>
           </span>
           <span>
             {coding.checkpoints === 0 ? s.noCheckpointYet(minutes) : s.sinceCheckpoint(minutes)}
@@ -135,11 +153,12 @@ export function CodingMain({
           initialCode={coding.code}
           language={language}
           readOnly={ending}
+          autocomplete={autocomplete}
           highlight={pending?.selection ?? null}
           onChange={(text) => {
             code.current = text;
             if (syncTimer.current) clearTimeout(syncTimer.current);
-            syncTimer.current = setTimeout(() => sync(language), CODE_SYNC_MS);
+            syncTimer.current = setTimeout(() => sync(language, autocomplete), CODE_SYNC_MS);
           }}
           onSelect={setSelection}
         />
@@ -188,6 +207,13 @@ export function CodingMain({
             <span className="label primary">{s.now}</span>
             <p>{lastLine.text}</p>
           </div>
+        )}
+        {!ending && quietLeft <= QUIET_WARNING_MS && (
+          <p className="quiet-warning" role="status">
+            {quietLeft > 0
+              ? s.quietSoon(Math.floor(quiet / 60_000), Math.ceil(quietLeft / 1000))
+              : s.quietNow}
+          </p>
         )}
         {!ending && (
           <div className="talk-row">

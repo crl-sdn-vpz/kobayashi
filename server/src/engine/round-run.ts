@@ -39,7 +39,9 @@ export type RoundEventInput =
       selection: LineRange | null;
     } & Answer)
   | { type: "nudge_due"; sinceCheckpointMs: number }
-  | { type: "final_code"; code: string; language: CodeLanguage };
+  | { type: "quiet"; quietMs: number }
+  | { type: "autocomplete"; on: boolean }
+  | { type: "final_code"; code: string; language: CodeLanguage; autocomplete: boolean };
 
 /** Coding rounds: what the model gets with a checkpoint or a nudge. */
 export interface CodeView {
@@ -47,6 +49,8 @@ export interface CodeView {
   /** Unified diff since the last checkpoint (or the starter code); empty if nothing changed. */
   diffSinceCheckpoint: string;
   totalLines: number;
+  /** The candidate turned on autocomplete in the editor: reported, never penalised. */
+  autocomplete: boolean;
 }
 
 /** Coding rounds: the code as it stands when the round ends, for the final review. */
@@ -54,6 +58,7 @@ export interface FinalCode {
   language: CodeLanguage;
   code: string;
   diffSinceCheckpoint: string;
+  autocomplete: boolean;
 }
 
 /** What `listen` returns to the model during a round. */
@@ -68,6 +73,7 @@ export type RoundListenResult =
     } & Answer &
       CodeView)
   | ({ type: "nudge_due"; minutesSinceCheckpoint: number; remainingSeconds: number } & CodeView)
+  | ({ type: "quiet"; quietMinutes: number; remainingSeconds: number } & CodeView)
   | { type: "time_up"; remainingSeconds: 0; finalCode?: FinalCode };
 
 type Arrival =
@@ -85,8 +91,11 @@ export interface RoundRunOptions {
   durationMs: number;
   /** Appends one event to the round's log; called synchronously, in order. */
   log: (event: RoundEventInput, elapsedMs: number) => void;
-  /** Coding rounds: the problem, and how long without a checkpoint before `nudge_due`. */
-  coding?: { problem: Problem; nudgeAfterMs: number };
+  /**
+   * Coding rounds: the problem; how long without a checkpoint before `nudge_due`; how long
+   * without anyone speaking (typing does not count) before `quiet`.
+   */
+  coding?: { problem: Problem; nudgeAfterMs: number; quietAfterMs: number };
 }
 
 interface CodingRun {
@@ -101,6 +110,12 @@ interface CodingRun {
   checkpointAt: number;
   /** The nudge counts from the later of the last checkpoint and the last nudge. */
   nudgedAt: number;
+  quietAfterMs: number;
+  /** When someone last spoke (the candidate or the interviewer), or the quiet was last reported. */
+  spokeAt: number;
+  /** The candidate is holding the talk key right now. */
+  talking: boolean;
+  autocomplete: boolean;
 }
 
 /** One running round: its timer and what the candidate has said that `listen` has not returned yet. */
@@ -123,7 +138,7 @@ export class RoundRun {
     this.#log({ type: "round_started", roundType, minutes });
     this.#coding = null;
     if (opts.coding) {
-      const { problem, nudgeAfterMs } = opts.coding;
+      const { problem, nudgeAfterMs, quietAfterMs } = opts.coding;
       const code = problem.starterCode ?? "";
       this.#coding = {
         problem,
@@ -134,6 +149,10 @@ export class RoundRun {
         checkpoints: 0,
         checkpointAt: this.#startedAt,
         nudgedAt: this.#startedAt,
+        quietAfterMs,
+        spokeAt: this.#startedAt,
+        talking: false,
+        autocomplete: false,
       };
       this.#log({ type: "problem_set", problem });
     }
@@ -166,9 +185,11 @@ export class RoundRun {
 
   say(text: string, kind: SayKind): void {
     this.#log({ type: "interviewer_said", text, kind });
+    this.#spoke();
   }
 
   submitAnswer(answer: Answer): void {
+    this.#spoke();
     this.#log({ type: "answer", late: this.isTimeUp(), ...answer });
     // Words that arrive after the candidate ended the round are kept in the log, not asked about.
     if (this.#endRequestedAt === null) this.#arrivals.push({ type: "answer", ...answer });
@@ -194,6 +215,9 @@ export class RoundRun {
       checkpoints: c.checkpoints,
       sinceCheckpointMs: Math.round(this.#opts.clock.now() - c.checkpointAt),
       nudgeAfterMs: c.nudgeAfterMs,
+      quietMs: c.talking ? 0 : Math.round(this.#opts.clock.now() - c.spokeAt),
+      quietAfterMs: c.quietAfterMs,
+      autocomplete: c.autocomplete,
     };
   }
 
@@ -213,11 +237,20 @@ export class RoundRun {
   }
 
   /** The editor's latest content. Kept in memory; the log gets it at checkpoints and the end. */
-  updateCode(code: string, language: CodeLanguage): void {
+  updateCode(code: string, language: CodeLanguage, autocomplete: boolean): void {
     if (this.isEnding()) return;
     const c = this.#requireCoding();
     c.code = code;
     c.language = language;
+    this.#setAutocomplete(autocomplete);
+  }
+
+  /** The candidate pressed or released the talk key: talking is never quiet. */
+  setTalking(talking: boolean): void {
+    const c = this.#coding;
+    if (!c || this.isEnding()) return;
+    c.talking = talking;
+    this.#spoke();
   }
 
   /** The candidate explains a piece of code: the model gets the words, the lines and the diff. */
@@ -226,8 +259,11 @@ export class RoundRun {
     code: string,
     language: CodeLanguage,
     selection: LineRange | null,
+    autocomplete: boolean,
   ): void {
     const c = this.#requireCoding();
+    this.#spoke();
+    this.#setAutocomplete(autocomplete);
     if (this.isEnding()) {
       this.#log({ type: "checkpoint", ...answer, code, language, selection });
       return;
@@ -273,38 +309,82 @@ export class RoundRun {
     // Once the candidate has ended the round, every listen says so at once: nothing else is coming.
     if (this.#endDelivered)
       return { type: "ended_by_user", remainingSeconds: this.remainingSeconds(), ...this.#final() };
-    // Arrivals first, even after the deadline: a late answer is still the candidate's.
-    const untilNudge = this.#coding
-      ? this.#coding.nudgedAt + this.#coding.nudgeAfterMs - this.#opts.clock.now()
-      : Number.POSITIVE_INFINITY;
-    const arrival = await this.#arrivals.next(
-      signal,
-      this.#endRequestedAt === null ? Math.max(0, Math.min(this.remainingMs(), untilNudge)) : 0,
-    );
-    if (arrival?.type === "ended_by_user") {
-      this.#endDelivered = true;
-      return { type: "ended_by_user", remainingSeconds: this.remainingSeconds(), ...this.#final() };
-    }
-    if (arrival) return { ...arrival, remainingSeconds: this.remainingSeconds() };
-    if (this.#endRequestedAt !== null) {
-      this.#endDelivered = true;
-      return { type: "ended_by_user", remainingSeconds: this.remainingSeconds(), ...this.#final() };
-    }
-    const c = this.#coding;
-    if (c && !this.isTimeUp()) {
+    for (;;) {
+      // Arrivals first, even after the deadline: a late answer is still the candidate's.
+      const arrival = await this.#arrivals.next(
+        signal,
+        this.#endRequestedAt === null
+          ? Math.max(0, Math.min(this.remainingMs(), this.#untilCodingEvent()))
+          : 0,
+      );
+      if (arrival?.type === "ended_by_user") {
+        this.#endDelivered = true;
+        return {
+          type: "ended_by_user",
+          remainingSeconds: this.remainingSeconds(),
+          ...this.#final(),
+        };
+      }
+      if (arrival) return { ...arrival, remainingSeconds: this.remainingSeconds() };
+      if (this.#endRequestedAt !== null) {
+        this.#endDelivered = true;
+        return {
+          type: "ended_by_user",
+          remainingSeconds: this.remainingSeconds(),
+          ...this.#final(),
+        };
+      }
+      if (this.isTimeUp()) break;
+      const c = this.#coding;
+      if (!c) continue;
       const now = this.#opts.clock.now();
-      c.nudgedAt = now;
-      const sinceCheckpointMs = Math.round(now - c.checkpointAt);
-      this.#log({ type: "nudge_due", sinceCheckpointMs });
-      return {
-        type: "nudge_due",
-        minutesSinceCheckpoint: Math.round(sinceCheckpointMs / 60_000),
-        remainingSeconds: this.remainingSeconds(),
-        ...this.#codeView(),
-      };
+      if (now >= c.nudgedAt + c.nudgeAfterMs) {
+        c.nudgedAt = now;
+        const sinceCheckpointMs = Math.round(now - c.checkpointAt);
+        this.#log({ type: "nudge_due", sinceCheckpointMs });
+        return {
+          type: "nudge_due",
+          minutesSinceCheckpoint: Math.round(sinceCheckpointMs / 60_000),
+          remainingSeconds: this.remainingSeconds(),
+          ...this.#codeView(),
+        };
+      }
+      if (!c.talking && now >= c.spokeAt + c.quietAfterMs) {
+        const quietMs = Math.round(now - c.spokeAt);
+        c.spokeAt = now;
+        this.#log({ type: "quiet", quietMs });
+        return {
+          type: "quiet",
+          quietMinutes: Math.round(quietMs / 60_000),
+          remainingSeconds: this.remainingSeconds(),
+          ...this.#codeView(),
+        };
+      }
+      // Woken early (the candidate started talking moved the quiet deadline): wait again.
     }
     this.#markTimeUp();
     return { type: "time_up", remainingSeconds: 0, ...this.#final() };
+  }
+
+  /** Coding rounds: time until the next nudge or quiet report; Infinity otherwise. */
+  #untilCodingEvent(): number {
+    const c = this.#coding;
+    if (!c) return Number.POSITIVE_INFINITY;
+    const now = this.#opts.clock.now();
+    const nudge = c.nudgedAt + c.nudgeAfterMs - now;
+    const quiet = c.talking ? Number.POSITIVE_INFINITY : c.spokeAt + c.quietAfterMs - now;
+    return Math.min(nudge, quiet);
+  }
+
+  #spoke(): void {
+    if (this.#coding) this.#coding.spokeAt = this.#opts.clock.now();
+  }
+
+  #setAutocomplete(on: boolean): void {
+    const c = this.#requireCoding();
+    if (c.autocomplete === on) return;
+    c.autocomplete = on;
+    this.#log({ type: "autocomplete", on });
   }
 
   #requireCoding(): CodingRun {
@@ -318,6 +398,7 @@ export class RoundRun {
       language: c.language,
       diffSinceCheckpoint: lineDiff(c.checkpointCode, c.code),
       totalLines: c.code === "" ? 0 : c.code.split("\n").length,
+      autocomplete: c.autocomplete,
     };
   }
 
@@ -327,13 +408,19 @@ export class RoundRun {
     if (!c) return {};
     if (!this.#finalLogged) {
       this.#finalLogged = true;
-      this.#log({ type: "final_code", code: c.code, language: c.language });
+      this.#log({
+        type: "final_code",
+        code: c.code,
+        language: c.language,
+        autocomplete: c.autocomplete,
+      });
     }
     return {
       finalCode: {
         language: c.language,
         code: numbered(c.code.split("\n"), 1),
         diffSinceCheckpoint: lineDiff(c.checkpointCode, c.code),
+        autocomplete: c.autocomplete,
       },
     };
   }

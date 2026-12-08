@@ -280,7 +280,7 @@ function Entry({ entry }: { entry: TranscriptEntry }) {
     return (
       <div className="entry note">
         <span className="label red">
-          {clock(entry.elapsedMs)} · {s.missed}
+          {clock(entry.elapsedMs)} · {entry.text}
         </span>
       </div>
     );

@@ -94,7 +94,8 @@ After `round_start` and the opening `say`, loop:
   on it during the round.
 - Coding rounds (`rounds/coding.md`): `round_start` needs `problem`, and `listen` also returns
   `checkpoint` (the candidate's explanation, the selected lines and the diff since the last one)
-  and `nudge_due` (10 minutes without a checkpoint: ask for one). `problem_set` changes the
+  `nudge_due` (10 minutes without a checkpoint: ask for one) and `quiet` (nobody spoke for a
+  while: get them thinking aloud). `problem_set` changes the
   requirements mid-round. `time_up` and `ended_by_user` carry `finalCode` for the final review.
 - `time_up`: `say` one short closing line, then `round_end` with `endedBy: "time_up"`.
 - `ended_by_user`: `say` a brief acknowledgement, then `round_end` with `endedBy: "candidate"`.
