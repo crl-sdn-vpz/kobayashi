@@ -2,7 +2,8 @@
 
 Read this file fully before writing code. It is the source of truth for scope and decisions.
 Fuller reasoning: Product & Build Brief — https://claude.ai/artifact/D4j1cFygdHy4dnoKa3RSfm
-Screens to build against: Application Mockups — https://claude.ai/artifact/1Xsm2atsr8jY6kHws1ngtf
+Screens to build against: Design canvas, page "Riso Zine (E)" — https://claude.ai/artifact/H6ndA8GexuK58TwBfUeefW
+(changed 2026-12-08, docs/adr/0008; was: Application Mockups — https://claude.ai/artifact/1Xsm2atsr8jY6kHws1ngtf)
 
 ## What we are building
 
@@ -36,7 +37,7 @@ Kobayashi has no API key and makes no model calls.
 | Integrity | Reported, never enforced. Focus loss, paste events, typing bursts, self-declaration. Never changes the verdict automatically |
 | Storage | Plain files under `~/.kobayashi/sessions/<session-id>/` |
 | Theme | Light only for now |
-| Distribution | Personal tool now; keep it clean enough to become a product |
+| Distribution | Open source under AGPL-3.0, kept clean enough to become a product (changed 2026-12-08, docs/adr/0007; was: personal tool now) |
 
 ## Stack and repository layout
 
@@ -116,18 +117,18 @@ result as a summary, and the final review gets the hidden tests' results (docs/a
 
 ## Design tokens
 
+Risograph zine (docs/adr/0008). Replaced 2026-12-08; was Barlow, Open Sans, Source Code Pro on teal and coral.
+
 | Role | Value |
 | --- | --- |
-| Ground / panel / rule | `#F5F3EA` / `#EDEADC` / `#A9CAD3` |
-| Ink / muted | `#173F4E` / `#456570` |
-| Primary action, labels, PASS | `#235A6E` |
-| Progress line, interviewer presence | `#EC8670` |
-| Timer, REJECTED | `#A83E28` |
-| Active round, checkpoint selection | `#F7E2CC` |
-| Fonts | Barlow (headings, labels, timers), Open Sans (body), Source Code Pro (code) |
+| Paper / panel | `#F4EFE6` / `#FFFAF2` |
+| Text | `#1D2A6B` (navy) |
+| Blue ink: lines, headlines, PASS | `#2F4FB5` |
+| Pink ink: actions, stamps, NOT YET | `#FF48B0`, tint `#FF9CC6`; never for small text |
+| Fonts | Bagel Fat One (headlines), Courier Prime (text and code), Caveat (margin notes); bundled |
 
-Labels are uppercase Barlow with letter-spacing. Spec data uses "LABEL: value" rows.
-Do not copy any film or TV interface; the mockups are the reference.
+Overprints multiply. Kobi, the interviewer bot, is the only character: one on screen at most.
+Motion is CSS only and stops under `prefers-reduced-motion`. Do not copy any film or TV interface.
 
 ## Milestones
 
@@ -184,6 +185,14 @@ with problems Claude writes (the main risk); (2) multi-file editor, preview fram
 (5) Python (FastAPI) after a one-time setup the user agrees to. Examples per stack as each one
 lands. Ask for each new dependency when its step comes.
 
+### M6.5 — Launch polish (added 2026-12-08, docs/adr/0005–0008)
+The zine identity and Kobi; a first run with three ways in (quick warm-up, a preset, a job
+post); sessions as stubs, newest first, grouped, searchable, archivable, retries folded into one;
+a three-step brief; the mic asked in the round lobby; each session's controls in its own header;
+preset loops with fixed questions; the debrief bug; "runs on Claude today, other models next" in
+the page and README. Then the launch kit: LICENSE, README, a short video (4:5 and 16:9) and its
+script. The repository goes public only with the user's OK.
+
 ### M7 — Claude Desktop
 Package the server as a desktop extension, with the challenge kits. Render the UI as an MCP App
 where possible. Spike first: microphone access inside the MCP App iframe; fall back to the
@@ -196,6 +205,7 @@ Not scheduled; collected here so they are not lost.
 - Local containers (Docker or Podman): any stack, no network, real isolation.
 - Linux and sysadmin rounds with a terminal.
 - More languages and frameworks beyond the first stacks.
+- Other MCP hosts and local models: a spike first (docs/adr/0006).
 
 ## Working rules
 
