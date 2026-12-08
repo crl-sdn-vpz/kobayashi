@@ -1,11 +1,13 @@
-import type {
-  ActiveRoundState,
-  AppState,
-  ClientMessage,
-  TranscriptEntry,
+import {
+  type ActiveRoundState,
+  ANSWER_WINDOW_MS,
+  type AppState,
+  type ClientMessage,
+  type TranscriptEntry,
 } from "@kobayashi/protocol";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { clock, duration } from "../format.ts";
+import { clock, duration, seconds } from "../format.ts";
+import { AnswerWindow } from "../speech/answer-window.ts";
 import { assembleAnswer, type Segment } from "../speech/answer.ts";
 import { PushToTalk, type RecognitionMode, recognitionMode } from "../speech/recognition.ts";
 import type { Speaker } from "../speech/speaker.ts";
@@ -46,7 +48,34 @@ export function RoundView({ active, modelState, receivedAt, speaker, send }: Rou
   useEffect(() => {
     recognitionMode().then(setMode);
   }, []);
-  useEffect(() => speaker.onChange(setSpeaking), [speaker]);
+  const answerWindow = useRef(new AnswerWindow(ANSWER_WINDOW_MS));
+  const startDelay = useRef<number | null>(null);
+  const transcriptRef = useRef(active.transcript);
+  transcriptRef.current = active.transcript;
+  const asideRef = useRef<HTMLElement>(null);
+
+  // When the interviewer finishes speaking a question, the time to start answering begins.
+  useEffect(
+    () =>
+      speaker.onChange((isSpeaking) => {
+        setSpeaking(isSpeaking);
+        const last = transcriptRef.current.at(-1);
+        const asked =
+          last?.speaker === "interviewer" &&
+          (last.kind === "question" || last.kind === "follow_up");
+        if (!isSpeaking && asked && segments.current.length === 0) {
+          answerWindow.current.open(performance.now());
+        }
+      }),
+    [speaker],
+  );
+
+  // Keep the newest line of the transcript in view.
+  const lines = active.transcript.length;
+  useEffect(() => {
+    const aside = asideRef.current;
+    if (lines > 0 && aside) aside.scrollTo({ top: aside.scrollHeight, behavior: "smooth" });
+  }, [lines]);
 
   const ptt = useMemo(
     () =>
@@ -69,11 +98,15 @@ export function RoundView({ active, modelState, receivedAt, speaker, send }: Rou
     segments.current = [];
     setSendAt(null);
     setInterim("");
-    if (answer) send({ type: "answer", ...answer });
+    const delay = startDelay.current;
+    startDelay.current = null;
+    if (answer)
+      send({ type: "answer", ...answer, ...(delay !== null ? { startDelayMs: delay } : {}) });
   }, [send]);
 
   const discard = useCallback(() => {
     segments.current = [];
+    startDelay.current = null;
     setSendAt(null);
     setInterim("");
   }, []);
@@ -81,6 +114,8 @@ export function RoundView({ active, modelState, receivedAt, speaker, send }: Rou
   const startTalking = useCallback(() => {
     if (!ptt || ptt.active) return;
     speaker.cancel();
+    const delay = answerWindow.current.start(performance.now());
+    if (segments.current.length === 0 && delay !== null) startDelay.current = delay;
     setMicError(null);
     setSendAt(null);
     setTalking(true);
@@ -127,6 +162,14 @@ export function RoundView({ active, modelState, receivedAt, speaker, send }: Rou
   useEffect(() => {
     if (sendAt !== null && !talking && now >= sendAt) sendNow();
   }, [now, sendAt, talking, sendNow]);
+
+  useEffect(() => {
+    if (active.pace === "realistic" && !talking && answerWindow.current.expired(now)) {
+      send({ type: "no_start", afterMs: ANSWER_WINDOW_MS });
+    }
+  }, [now, talking, active.pace, send]);
+  const windowLeft =
+    active.pace === "realistic" && !talking ? answerWindow.current.left(now) : null;
 
   const remaining = active.remainingMs - (now - receivedAt);
   const elapsed = active.minutes * 60_000 - remaining;
@@ -205,6 +248,14 @@ export function RoundView({ active, modelState, receivedAt, speaker, send }: Rou
               </svg>
             </button>
             <span style={{ fontWeight: 600 }}>{talking ? s.talking : s.hold}</span>
+            {windowLeft !== null && (
+              <p className="window" role="timer" data-urgent={windowLeft <= 2_000}>
+                {s.window(Math.ceil(windowLeft / 1000))}
+                <span className="window-bar" aria-hidden="true">
+                  <span style={{ width: `${(windowLeft / ANSWER_WINDOW_MS) * 100}%` }} />
+                </span>
+              </p>
+            )}
             <p className="interim">{interim}</p>
             {sendAt !== null && !talking && (
               <p className="pending" role="status">
@@ -225,7 +276,7 @@ export function RoundView({ active, modelState, receivedAt, speaker, send }: Rou
             )}
           </div>
         </section>
-        <aside aria-label={s.transcript}>
+        <aside aria-label={s.transcript} ref={asideRef}>
           <span className="label">{s.transcript}</span>
           {active.transcript.map((entry) => (
             <Entry key={`${entry.speaker}-${entry.elapsedMs}`} entry={entry} />
@@ -240,9 +291,19 @@ export function RoundView({ active, modelState, receivedAt, speaker, send }: Rou
 }
 
 function Entry({ entry }: { entry: TranscriptEntry }) {
+  if (entry.speaker === "note") {
+    return (
+      <div className="entry note">
+        <span className="label red">
+          {clock(entry.elapsedMs)} · {s.missed}
+        </span>
+      </div>
+    );
+  }
   const who = entry.speaker === "interviewer" ? s.interviewer : s.you;
   const parts = [who, clock(entry.elapsedMs)];
   if (entry.kind === "follow_up") parts.push(s.followUp);
+  if (entry.startDelayMs !== undefined) parts.push(s.startedAfter(seconds(entry.startDelayMs)));
   if (entry.speakingMs) parts.push(duration(entry.speakingMs));
   return (
     <div className={`entry ${entry.speaker}`}>

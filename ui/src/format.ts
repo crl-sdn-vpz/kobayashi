@@ -24,3 +24,8 @@ export function minutesTotal(minutes: number): string {
   if (h === 0) return `${m} min`;
   return m === 0 ? `${h}h` : `${h}h ${m}m`;
 }
+
+/** 1_234 -> "1.2s"; 12_400 -> "12s". */
+export function seconds(ms: number): string {
+  return ms < 10_000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.round(ms / 1000)}s`;
+}

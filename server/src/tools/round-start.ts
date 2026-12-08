@@ -6,7 +6,7 @@ import { KobayashiError } from "../errors.ts";
 import { ensurePage, respond, roundNumberSchema, type ToolDeps } from "./context.ts";
 
 export function registerRoundStart(server: McpServer, deps: ToolDeps): void {
-  const { store, rounds, app, page, clock, stillWaitingMs } = deps;
+  const { store, rounds, app, page, clock } = deps;
   server.registerTool(
     "round_start",
     {
@@ -39,7 +39,6 @@ export function registerRoundStart(server: McpServer, deps: ToolDeps): void {
           {
             clock,
             durationMs: planned.minutes * 60_000,
-            stillWaitingMs,
             log: (event, elapsedMs) => store.appendEvent(sessionId, round, { ...event, elapsedMs }),
           },
           planned.type,
@@ -53,6 +52,7 @@ export function registerRoundStart(server: McpServer, deps: ToolDeps): void {
           ...planned,
           remainingSeconds: run.remainingSeconds(),
           mode,
+          pace: store.briefing(sessionId)?.pace ?? "relaxed",
           page: pageInfo,
         };
       }),

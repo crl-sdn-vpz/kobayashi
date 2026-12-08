@@ -3,6 +3,8 @@ import {
   type Briefing,
   briefingSchema,
   type ClientMessage,
+  PACES,
+  type Pace,
 } from "@kobayashi/protocol";
 import { type FormEvent, useState } from "react";
 import { strings } from "../strings.ts";
@@ -27,6 +29,7 @@ export function BriefingView({ state, send }: BriefingProps) {
   const [company, setCompany] = useState("");
   const [known, setKnown] = useState("");
   const [links, setLinks] = useState<string[]>([]);
+  const [pace, setPace] = useState<Pace>("relaxed");
   const [errors, setErrors] = useState<string[]>([]);
 
   const submit = (event: FormEvent) => {
@@ -34,6 +37,7 @@ export function BriefingView({ state, send }: BriefingProps) {
     const draft: Briefing = {
       role: role.trim(),
       seniority: seniority.toLowerCase(),
+      pace,
       ...(jd.trim() ? { jobDescription: jd.trim() } : {}),
       ...(company.trim() ? { company: company.trim() } : {}),
       ...(lines(known).length ? { knownQuestions: lines(known) } : {}),
@@ -98,7 +102,7 @@ export function BriefingView({ state, send }: BriefingProps) {
             />
           </div>
           <fieldset>
-            <legend className="field">
+            <legend className="legend">
               {s.context} <span className="muted">{s.optional}</span>
             </legend>
             <div className="field small">
@@ -148,6 +152,24 @@ export function BriefingView({ state, send }: BriefingProps) {
                   {s.addLink}
                 </button>
               </div>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend className="legend">{s.pace}</legend>
+            <div className="pace-options">
+              {PACES.map((option) => (
+                <label key={option} className="pace-option" data-selected={pace === option}>
+                  <input
+                    type="radio"
+                    name="pace"
+                    value={option}
+                    checked={pace === option}
+                    onChange={() => setPace(option)}
+                  />
+                  <span>{s.paces[option][0]}</span>
+                  <span className="muted">{s.paces[option][1]}</span>
+                </label>
+              ))}
             </div>
           </fieldset>
           {errors.length > 0 && (

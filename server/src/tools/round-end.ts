@@ -1,7 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { checkVerdict } from "../engine/verdict.ts";
 import { KobayashiError } from "../errors.ts";
-import { sessionIdSchema, verdictInputSchema } from "@kobayashi/protocol";
+import {
+  type Pace,
+  type PaceStats,
+  type StoredEvent,
+  sessionIdSchema,
+  verdictInputSchema,
+} from "@kobayashi/protocol";
 import { respond, roundNumberSchema, type ToolDeps } from "./context.ts";
 
 export function registerRoundEnd(server: McpServer, { store, rounds, app }: ToolDeps): void {
@@ -43,6 +49,7 @@ export function registerRoundEnd(server: McpServer, { store, rounds, app }: Tool
           signals: planned.signals.map((s) => ({ ...s, ...byId.get(s.id) })),
           summary: input.summary,
           practiceAdvice: input.practiceAdvice,
+          pace: paceStats(store.briefing(sessionId)?.pace ?? "relaxed", events),
         });
         if (active) {
           active.run.end(input.verdict, input.endedBy);
@@ -63,4 +70,26 @@ export function registerRoundEnd(server: McpServer, { store, rounds, app }: Tool
         return { saved: path, verdict: input.verdict, nextRound: next >= 0 ? next + 1 : null };
       }),
   );
+}
+
+/** How quickly the candidate started answering, from the latest attempt at the round. */
+export function paceStats(pace: Pace, events: StoredEvent[]): PaceStats {
+  const attempt = events.slice(events.findLastIndex((e) => e.type === "round_started"));
+  const delays = attempt
+    .filter((e) => e.type === "answer" && typeof e.startDelayMs === "number")
+    .map((e) => e.startDelayMs as number)
+    .sort((a, b) => a - b);
+  const mid = Math.floor(delays.length / 2);
+  const median =
+    delays.length === 0
+      ? null
+      : delays.length % 2
+        ? (delays[mid] as number)
+        : Math.round(((delays[mid - 1] as number) + (delays[mid] as number)) / 2);
+  return {
+    pace,
+    answersTimed: delays.length,
+    medianStartMs: median,
+    missedStarts: attempt.filter((e) => e.type === "no_start").length,
+  };
 }

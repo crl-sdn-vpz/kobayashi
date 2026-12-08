@@ -1,41 +1,41 @@
-import { type ClientMessage, type CurrentSession, RUNNABLE_ROUND_TYPES } from "@kobayashi/protocol";
-import { useState } from "react";
-import { minutesTotal } from "../format.ts";
+import {
+  type AppState,
+  type ClientMessage,
+  type CurrentSession,
+  RUNNABLE_ROUND_TYPES,
+} from "@kobayashi/protocol";
+import { useEffect, useRef, useState } from "react";
+import { clock, minutesTotal } from "../format.ts";
 import { strings } from "../strings.ts";
 
 const s = strings.plan;
 
 interface PlanProps {
   current: CurrentSession;
+  modelState: AppState["modelState"];
   send: (message: ClientMessage) => void;
   onOpenDebrief: (round: number) => void;
   /** Called from the Start button's click, so the browser lets the page use the microphone and voice. */
   prepareAudio: () => Promise<boolean>;
 }
 
-export function PlanView({ current, send, onOpenDebrief, prepareAudio }: PlanProps) {
+export function PlanView({ current, modelState, send, onOpenDebrief, prepareAudio }: PlanProps) {
   const { session, plan, rounds, researchSaved } = current;
   const [change, setChange] = useState("");
   const [changeSent, setChangeSent] = useState(false);
   const label = s.session(session.company, session.role);
+  // A revised plan replaces the old one: the request is answered.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset only when the plan changes
+  useEffect(() => setChangeSent(false), [plan]);
 
   if (!plan) {
     return (
-      <main className="page">
-        <section>
-          <span className="label primary">{label}</span>
-          <h1>{s.building}</h1>
-          <ul className="steps">
-            <li data-done="true">✓ {s.steps.briefing}</li>
-            {session.company && (
-              <li data-done={researchSaved}>
-                {researchSaved ? "✓" : "…"} {s.steps.research}
-              </li>
-            )}
-            <li data-done="false">… {s.steps.plan}</li>
-          </ul>
-        </section>
-      </main>
+      <Building
+        label={label}
+        hasCompany={session.company !== null}
+        researchSaved={researchSaved}
+        working={modelState === "working"}
+      />
     );
   }
 
@@ -82,8 +82,11 @@ export function PlanView({ current, send, onOpenDebrief, prepareAudio }: PlanPro
             const state = rounds[i];
             const runnable = RUNNABLE_ROUND_TYPES.includes(round.type);
             return (
-              <li key={`${n}-${round.title}`}>
-                <div className={i === nextIndex && accepted ? "round-line next" : "round-line"}>
+              <li
+                key={`${n}-${round.title}`}
+                className={i === nextIndex && accepted ? "next" : undefined}
+              >
+                <div className="round-line">
                   <span className="num">{String(n).padStart(2, "0")}</span>
                   <div className="what">
                     <span>{round.title}</span>
@@ -164,11 +167,107 @@ export function PlanView({ current, send, onOpenDebrief, prepareAudio }: PlanPro
               <button type="submit" className="btn" disabled={!change.trim()}>
                 {s.sendChange}
               </button>
-              {changeSent && <p role="status">{s.changeSent}</p>}
+              {changeSent && (
+                <p role="status" className="working-line">
+                  <span className="spinner" aria-hidden="true" />
+                  {modelState === "working" ? s.revising : s.changeSent}
+                </p>
+              )}
             </form>
           </div>
         </aside>
       )}
+    </main>
+  );
+}
+
+interface BuildingProps {
+  label: string;
+  hasCompany: boolean;
+  researchSaved: boolean;
+  working: boolean;
+}
+
+/** While Claude builds the plan: the steps the server can see, elapsed time and a running log. */
+function Building({ label, hasCompany, researchSaved, working }: BuildingProps) {
+  const startedAt = useRef(performance.now());
+  const [now, setNow] = useState(() => performance.now());
+  const [log, setLog] = useState<{ at: number; text: string }[]>([
+    { at: 0, text: s.steps.briefing },
+  ]);
+  useEffect(() => {
+    const id = setInterval(() => setNow(performance.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const addLog = (text: string) =>
+    setLog((entries) => [...entries, { at: performance.now() - startedAt.current, text }]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: log each change once
+  useEffect(() => {
+    if (researchSaved) addLog(s.stepsDone.research);
+  }, [researchSaved]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: log each change once
+  useEffect(() => {
+    addLog(working ? "Claude is working" : "Claude is waiting");
+  }, [working]);
+
+  const steps = [
+    { key: "briefing", text: s.steps.briefing, done: true },
+    ...(hasCompany
+      ? [
+          {
+            key: "research",
+            text: researchSaved ? s.stepsDone.research : s.steps.research,
+            done: researchSaved,
+          },
+        ]
+      : []),
+    { key: "plan", text: s.steps.plan, done: false },
+  ];
+  const currentStep = steps.findIndex((step) => !step.done);
+
+  return (
+    <main className="page">
+      <section>
+        <span className="label primary">{label}</span>
+        <h1 className="building">{s.building}</h1>
+        <p className="lead">{s.buildingLead}</p>
+        <ul className="steps">
+          {steps.map((step, i) => (
+            <li
+              key={step.key}
+              data-state={step.done ? "done" : i === currentStep ? "current" : "todo"}
+            >
+              {step.done ? (
+                <span className="check">✓</span>
+              ) : i === currentStep ? (
+                <span className="spinner" aria-hidden="true" />
+              ) : (
+                <span className="check">·</span>
+              )}
+              {step.text}
+            </li>
+          ))}
+        </ul>
+        <div className="indeterminate" aria-hidden="true">
+          <div />
+        </div>
+      </section>
+      <aside>
+        <div className="card">
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <span className="label">{s.elapsed}</span>
+            <span className="elapsed">{clock(now - startedAt.current)}</span>
+          </div>
+          <span className="label">{s.activity}</span>
+          <ol className="activity" aria-live="polite">
+            {log.map((entry) => (
+              <li key={`${entry.at}-${entry.text}`}>
+                <span className="muted">{clock(entry.at)}</span> {entry.text}
+              </li>
+            ))}
+          </ol>
+        </div>
+      </aside>
     </main>
   );
 }

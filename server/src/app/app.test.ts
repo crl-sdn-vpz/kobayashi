@@ -9,6 +9,7 @@ import { FakeClock } from "../engine/fake-clock.ts";
 import { Inbox } from "../engine/inbox.ts";
 import { RoundRun } from "../engine/round-run.ts";
 import { SessionStore } from "../store/session-store.ts";
+import { paceStats } from "../tools/round-end.ts";
 import { App } from "./app.ts";
 
 const home = mkdtempSync(join(tmpdir(), "kobayashi-app-"));
@@ -41,7 +42,7 @@ function setup() {
   const clock = new FakeClock();
   const store = new SessionStore(home);
   const rounds = new ActiveRounds();
-  const inbox = new Inbox(clock, 90_000);
+  const inbox = new Inbox(clock);
   const sent: ServerMessage[] = [];
   const app = new App({ store, rounds, inbox, broadcast: (m) => sent.push(m) });
   const next = () => inbox.listen(new AbortController().signal);
@@ -111,7 +112,6 @@ describe("App", () => {
       {
         clock,
         durationMs: 10 * 60_000,
-        stillWaitingMs: 90_000,
         log: (event, elapsedMs) => store.appendEvent(id, 1, { ...event, elapsedMs }),
       },
       "questionnaire",
@@ -145,12 +145,76 @@ describe("App", () => {
     assert.equal((await run.listen(new AbortController().signal)).type, "ended_by_user");
   });
 
-  it("reports listening while a listen call waits", async () => {
-    const { app, clock, inbox } = setup();
+  it("reports listening while a listen call waits and counts turns handed to Claude", async () => {
+    const { app, inbox, submit } = setup();
     const pending = app.whileListening(() => inbox.listen(new AbortController().signal));
     assert.equal(app.state().modelState, "listening");
-    await clock.advance(90_000);
+    assert.equal(app.state().claudeTurns, 0);
+    submit();
     await pending;
     assert.equal(app.state().modelState, "working");
+    assert.equal(app.state().claudeTurns, 1);
+  });
+
+  it("ends the session from the page, and shows Claude stopped until it listens again", async () => {
+    const { app, rounds, inbox, clock, store, submit } = setup();
+    const id = submit();
+    await inbox.listen(new AbortController().signal);
+    app.handle({ type: "end_session" });
+    const result = await app.whileListening(() => inbox.listen(new AbortController().signal));
+    assert.deepEqual(result, { type: "session_ended" });
+    assert.equal(app.state().modelState, "stopped");
+    store.savePlan(id, { ...plan, status: "accepted" });
+    const run = new RoundRun(
+      {
+        clock,
+        durationMs: 60_000,
+        log: (e, t) => store.appendEvent(id, 1, { ...e, elapsedMs: t }),
+      },
+      "questionnaire",
+      1,
+    );
+    rounds.start({ sessionId: id, round: 1, run });
+    assert.throws(() => app.handle({ type: "end_session" }), /end the round/);
+  });
+
+  it("records a missed start and how fast answers started", async () => {
+    const { app, rounds, clock, store, submit } = setup();
+    const id = submit();
+    store.savePlan(id, { ...plan, status: "accepted" });
+    const run = new RoundRun(
+      {
+        clock,
+        durationMs: 60_000,
+        log: (e, t) => store.appendEvent(id, 1, { ...e, elapsedMs: t }),
+      },
+      "questionnaire",
+      1,
+    );
+    rounds.start({ sessionId: id, round: 1, run });
+    run.say("Why?", "question");
+    app.handle({ type: "no_start", afterMs: 5_000 });
+    app.handle({
+      type: "answer",
+      text: "Because.",
+      alternatives: [],
+      speakingMs: 900,
+      startDelayMs: 1_200,
+    });
+    const transcript = app.state().current?.active?.transcript ?? [];
+    assert.deepEqual(
+      transcript.map((t) => [t.speaker, t.startDelayMs]),
+      [
+        ["interviewer", undefined],
+        ["note", undefined],
+        ["candidate", 1_200],
+      ],
+    );
+    assert.deepEqual(paceStats("realistic", store.events(id, 1)), {
+      pace: "realistic",
+      answersTimed: 1,
+      medianStartMs: 1_200,
+      missedStarts: 1,
+    });
   });
 });

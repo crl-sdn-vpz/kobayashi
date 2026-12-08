@@ -7,24 +7,25 @@ export type InboxEvent =
   | { type: "session_opened"; sessionId: string }
   | { type: "plan_accepted"; sessionId: string }
   | { type: "plan_change_requested"; sessionId: string; request: string }
-  | { type: "round_start_requested"; sessionId: string; round: number };
-
-export type InboxListenResult = InboxEvent | { type: "still_waiting" };
+  | { type: "round_start_requested"; sessionId: string; round: number }
+  | { type: "session_ended" };
 
 export class Inbox {
   readonly #queue: WaitQueue<InboxEvent>;
-  readonly #stillWaitingMs: number;
 
-  constructor(clock: Clock, stillWaitingMs: number) {
+  constructor(clock: Clock) {
     this.#queue = new WaitQueue(clock);
-    this.#stillWaitingMs = stillWaitingMs;
   }
 
   push(event: InboxEvent): void {
     this.#queue.push(event);
   }
 
-  async listen(signal: AbortSignal): Promise<InboxListenResult> {
-    return (await this.#queue.next(signal, this.#stillWaitingMs)) ?? { type: "still_waiting" };
+  /**
+   * Waits, with no time limit, for the user's next action. The model costs nothing while it waits
+   * (docs/adr/0002-no-idle-wakeups.md). Rejects if `signal` aborts.
+   */
+  async listen(signal: AbortSignal): Promise<InboxEvent> {
+    return (await this.#queue.next(signal, Number.POSITIVE_INFINITY)) as InboxEvent;
   }
 }

@@ -1,5 +1,8 @@
 import type { Clock } from "./clock.ts";
 
+/** Node timers overflow past 2^31 - 1 ms; longer waits sleep in steps. */
+const MAX_SLEEP_MS = 2 ** 31 - 1;
+
 /**
  * A queue a caller can wait on. An item leaves the queue only when `next` returns it, so a
  * cancelled wait loses nothing.
@@ -18,7 +21,10 @@ export class WaitQueue<T> {
     for (const wake of this.#wakers) wake();
   }
 
-  /** The next item, or null after `ms` with none. Rejects if `signal` aborts first. */
+  /**
+   * The next item, or null after `ms` with none (`Infinity` waits until an item arrives). Rejects
+   * if `signal` aborts first.
+   */
   async next(signal: AbortSignal, ms: number): Promise<T | null> {
     const until = this.#clock.now() + ms;
     for (;;) {
@@ -26,7 +32,7 @@ export class WaitQueue<T> {
       if (this.#items.length > 0) return this.#items.shift() as T;
       const left = until - this.#clock.now();
       if (left <= 0) return null;
-      await this.#wait(left, signal);
+      await this.#wait(Math.min(left, MAX_SLEEP_MS), signal);
     }
   }
 

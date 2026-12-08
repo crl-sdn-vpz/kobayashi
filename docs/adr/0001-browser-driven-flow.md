@@ -26,6 +26,6 @@ Option 1. It matches the mockups and keeps the user in one place for the whole s
   `plan_accepted`, `plan_change_requested`, `round_start_requested`.
 - The page creates the session from the form; `session_create` remains for text mode.
 - Plans have a status: the model saves `proposed`, and the user accepts it in the page.
-- While the user is in the page, the model sits in `listen`, returning `still_waiting` every 90 s.
-  Between rounds, the skill stops after about 15 minutes of that and asks the user to come back.
+- While the user is in the page, the model sits in `listen`. (It first returned `still_waiting`
+  every 90 s; ADR 0002 removed that so an idle session uses no tokens.)
 - Text mode (everything in the chat) stays for users who ask for it.

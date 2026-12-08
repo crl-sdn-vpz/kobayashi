@@ -1,5 +1,5 @@
 import { type ClientMessage, type CurrentSession, RUNNABLE_ROUND_TYPES } from "@kobayashi/protocol";
-import { clock } from "../format.ts";
+import { clock, seconds } from "../format.ts";
 import { strings } from "../strings.ts";
 
 const s = strings.debrief;
@@ -42,6 +42,17 @@ export function DebriefView({ current, round, send, onBack, prepareAudio }: Debr
             <span>{verdict.signals.filter((x) => x.met).length}</span>
             <span className="label">of {verdict.signals.length} signals met</span>
           </div>
+          {verdict.pace?.medianStartMs != null && (
+            <div className="stat">
+              <span>{seconds(verdict.pace.medianStartMs)}</span>
+              <span className="label">
+                {s.medianStart}
+                {verdict.pace.pace === "realistic"
+                  ? ` · ${s.missedStarts(verdict.pace.missedStarts)}`
+                  : ""}
+              </span>
+            </div>
+          )}
         </div>
         <p className="muted">{s.endedBy[verdict.endedBy]}</p>
         <div>
@@ -62,6 +73,12 @@ export function DebriefView({ current, round, send, onBack, prepareAudio }: Debr
                   </blockquote>
                 ))}
                 {signal.note && <span className="note">{signal.note}</span>}
+                {signal.strongAnswer && (
+                  <div className="strong">
+                    <span className="label primary">{s.strong}</span>
+                    <p>{signal.strongAnswer}</p>
+                  </div>
+                )}
               </div>
             </div>
           ))}

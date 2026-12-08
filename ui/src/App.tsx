@@ -7,6 +7,7 @@ import { BriefingView } from "./views/Briefing.tsx";
 import { DebriefView } from "./views/Debrief.tsx";
 import { PlanView } from "./views/Plan.tsx";
 import { RoundView } from "./views/Round.tsx";
+import { strings } from "./strings.ts";
 
 /**
  * Asks for the microphone during a click, before a round starts, so the permission prompt never
@@ -74,6 +75,7 @@ export function App() {
     body = (
       <PlanView
         current={current}
+        modelState={state?.modelState ?? "working"}
         send={send}
         onOpenDebrief={openDebrief}
         prepareAudio={prepareAudio}
@@ -92,14 +94,22 @@ export function App() {
           view={view}
           debriefRound={debriefRound}
           onNavigate={setView}
+          send={send}
         />
+      )}
+      {state?.modelState === "stopped" && (
+        <p className="notice" role="status">
+          {strings.connection.ended}
+        </p>
       )}
       {error && (
         <p className="toast" role="alert">
           {error}
         </p>
       )}
-      {body}
+      <div className="view" key={view}>
+        {body}
+      </div>
     </div>
   );
 }

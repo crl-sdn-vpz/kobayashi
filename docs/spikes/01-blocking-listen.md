@@ -56,3 +56,9 @@ Code 2.1.339 on WSL2 on 2026-12-07, headless (`claude -p`) and interactive (driv
   `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS`.
 
 The architecture holds.
+
+**Superseded (2026-12-08, docs/adr/0002).** The 90-second `still_waiting` woke the model every
+90 seconds while the user was idle, which costs tokens for nothing. Run e6 above shows the
+alternative: a call moved to the background ends the model's turn, and Claude Code resumes the
+model when it returns. `listen` now waits with no limit and sends progress notifications to stay
+clear of the idle timeout.

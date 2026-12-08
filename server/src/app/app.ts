@@ -39,6 +39,8 @@ export class App {
   #focus: Focus = { sessionId: null, view: "briefing", round: null, seq: 0 };
   #listening = 0;
   #spoken = 0;
+  #claudeTurns = 0;
+  #stopped = false;
 
   constructor(opts: AppOptions) {
     this.#opts = opts;
@@ -64,12 +66,20 @@ export class App {
     this.#opts.broadcast({ type: "speak", id: this.#spoken, text });
   }
 
-  /** Wraps a `listen` call so the page can show that the interviewer is waiting for the user. */
-  async whileListening<T>(wait: () => Promise<T>): Promise<T> {
+  /**
+   * Wraps a `listen` call so the page can show that Claude is waiting (and using no tokens), and
+   * counts each return as a turn handed back to Claude. A `session_ended` result marks Claude as
+   * stopped until it listens again.
+   */
+  async whileListening<T extends { type: string }>(wait: () => Promise<T>): Promise<T> {
     this.#listening += 1;
+    this.#stopped = false;
     this.publish();
     try {
-      return await wait();
+      const result = await wait();
+      this.#claudeTurns += 1;
+      if (result.type === "session_ended") this.#stopped = true;
+      return result;
     } finally {
       this.#listening -= 1;
       this.publish();
@@ -125,8 +135,21 @@ export class App {
           source: "speech",
           alternatives: message.alternatives,
           speakingMs: message.speakingMs,
+          ...(message.startDelayMs !== undefined ? { startDelayMs: message.startDelayMs } : {}),
         });
         this.publish();
+        return;
+      }
+      case "no_start": {
+        const active = rounds.current();
+        if (!active) throw new KobayashiError("no round is running");
+        active.run.noStart(message.afterMs);
+        this.publish();
+        return;
+      }
+      case "end_session": {
+        if (rounds.current()) throw new KobayashiError("end the round before ending the session");
+        inbox.push({ type: "session_ended" });
         return;
       }
       case "end_round": {
@@ -142,7 +165,8 @@ export class App {
   state(): AppState {
     const { store } = this.#opts;
     return {
-      modelState: this.#listening > 0 ? "listening" : "working",
+      modelState: this.#listening > 0 ? "listening" : this.#stopped ? "stopped" : "working",
+      claudeTurns: this.#claudeTurns,
       sessions: store.list().map((s) => {
         const states = store.roundStates(s.id);
         return {
@@ -189,6 +213,7 @@ export class App {
       type: planned.type,
       title: planned.title,
       minutes: planned.minutes,
+      pace: store.briefing(sessionId)?.pace ?? "relaxed",
       remainingMs: active.run.remainingMs(),
       questions: transcript.filter((t) => t.kind === "question").length,
       vocabulary: planned.vocabulary ?? [],
@@ -219,14 +244,19 @@ function toTranscript(event: StoredEvent): TranscriptEntry[] {
   }
   if (event.type === "answer" && typeof event.text === "string") {
     const speakingMs = typeof event.speakingMs === "number" ? event.speakingMs : undefined;
+    const startDelayMs = typeof event.startDelayMs === "number" ? event.startDelayMs : undefined;
     return [
       {
         speaker: "candidate",
         text: event.text,
         elapsedMs: event.elapsedMs,
         ...(speakingMs ? { speakingMs } : {}),
+        ...(startDelayMs !== undefined ? { startDelayMs } : {}),
       },
     ];
+  }
+  if (event.type === "no_start" && typeof event.afterMs === "number") {
+    return [{ speaker: "note", text: "No answer started in time", elapsedMs: event.elapsedMs }];
   }
   return [];
 }
