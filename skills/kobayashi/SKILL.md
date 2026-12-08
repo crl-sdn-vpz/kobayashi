@@ -73,6 +73,7 @@ After `round_start` and the opening `say`, loop:
 `feedback.md` describes; the page shows the debrief. If the server refuses the verdict, fix exactly
 what it lists (usually a quote that is not verbatim) and call it again. Then one line in the chat
 ("Round 1: REJECTED. The debrief is in the simulator.") and `listen`.
+A round with a verdict is final: retrying it is not available yet, so never offer or suggest a retry.
 
 ## Text mode (only when the user asks to stay in the terminal)
 
