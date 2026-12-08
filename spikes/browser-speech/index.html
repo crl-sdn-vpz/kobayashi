@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kobayashi spike: browser speech</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; background: #F5F3EA; color: #173F4E; max-width: 980px; margin: 24px auto; padding: 0 16px; }
+  h1, h2 { font-weight: 600; letter-spacing: .04em; text-transform: uppercase; font-size: 15px; color: #235A6E; }
+  section { background: #EDEADC; border: 1px solid #A9CAD3; padding: 12px 16px; margin: 12px 0; }
+  .mic { display: inline-block; padding: 4px 10px; border: 1px solid #A9CAD3; }
+  .mic.on { background: #EC8670; color: #fff; }
+  .interim { color: #456570; font-style: italic; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  td, th { border-bottom: 1px solid #A9CAD3; padding: 4px 6px; text-align: left; vertical-align: top; }
+  .bad { color: #A83E28; }
+  textarea { width: 100%; font: 13px monospace; }
+  button { background: #235A6E; color: #fff; border: 0; padding: 6px 12px; cursor: pointer; }
+</style>
+</head>
+<body>
+<h1>Kobayashi spike 2: browser speech</h1>
+
+<section>
+  <h2>Environment</h2>
+  <div id="env"></div>
+  <label><input type="checkbox" id="local"> On-device recognition (<code>processLocally</code>)</label>
+  <button id="install" type="button">Install English language pack</button>
+  <br>
+  <label><input type="checkbox" id="bias"> Phrase biasing (<code>phrases</code>, technical vocabulary below)</label>
+</section>
+
+<section>
+  <h2>Push-to-talk</h2>
+  <p>Hold <b>Space</b> and speak; release to finish. Click a test sentence first to score it, or leave none
+    selected for free speech.</p>
+  <p><span id="mic" class="mic">MIC OFF</span> <span id="interim" class="interim"></span></p>
+  <ol id="sentences"></ol>
+</section>
+
+<section>
+  <h2>Speech output</h2>
+  <select id="voice"></select>
+  <label>rate <input id="rate" type="number" min="0.5" max="2" step="0.1" value="1"></label>
+  <textarea id="say" rows="3">Walk me through how you would design a rate limiter for a public API. Start with the requirements you would clarify.</textarea>
+  <button id="speak" type="button">Speak</button>
+  <span id="ttsStat"></span>
+</section>
+
+<section>
+  <h2>Results</h2>
+  <table><thead><tr><th>#</th><th>mode</th><th>expected</th><th>heard</th><th>WER</th><th>normalized WER</th><th>first interim (ms)</th><th>final after release (ms)</th></tr></thead>
+  <tbody id="rows"></tbody></table>
+  <p><button id="copy" type="button">Copy results as markdown</button></p>
+  <h2>Log</h2>
+  <textarea id="log" rows="8" readonly></textarea>
+</section>
+
+<script type="module">
+import { normalizedWer, wer } from "./score.js";
+const LOCALE = "en-US";
+const SENTENCES = [
+  "I would put a Redis cache in front of the Postgres database and invalidate on write",
+  "The hash map lookup is O of one on average and O of n in the worst case",
+  "We can use Kafka with idempotent consumers and an exactly once outbox pattern",
+  "Let me trace the binary search with the array one three five seven and target five",
+  "The React component re-renders because useEffect has a missing dependency",
+  "I would shard by user ID and use consistent hashing to rebalance the nodes",
+  "Kubernetes runs the pods behind an ingress with a horizontal pod autoscaler",
+  "This is a dynamic programming problem, the recurrence is dp of i equals dp of i minus one plus dp of i minus two",
+  "Use a min heap of size k so the time complexity is n log k",
+  "The API returns a four twenty nine with a retry after header when the token bucket is empty",
+];
+const VOCAB = ["Redis", "Postgres", "Kafka", "idempotent", "outbox", "useEffect", "consistent hashing",
+  "Kubernetes", "ingress", "autoscaler", "min heap", "token bucket", "O of n", "dp of i"];
+
+const $ = (id) => document.getElementById(id);
+const log = (msg) => { $("log").value += `${new Date().toISOString().slice(11, 23)}  ${msg}\n`; $("log").scrollTop = 1e9; };
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+const env = [];
+env.push(`SpeechRecognition: ${window.SpeechRecognition ? "unprefixed" : window.webkitSpeechRecognition ? "webkit-prefixed only" : "MISSING"}`);
+env.push(`processLocally: ${SR && "processLocally" in SR.prototype ? "yes" : "no"}`);
+env.push(`SpeechRecognition.available: ${SR && typeof SR.available === "function" ? "yes" : "no"}`);
+env.push(`phrases / SpeechRecognitionPhrase: ${typeof window.SpeechRecognitionPhrase === "function" ? "yes" : "no"}`);
+env.push(`secure context: ${window.isSecureContext}`);
+env.push(`UA: ${navigator.userAgent}`);
+$("env").innerHTML = env.map((e) => `<div>${e.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</div>`).join("");
+
+if (SR && typeof SR.available === "function") {
+  for (const processLocally of [false, true]) {
+    SR.available({ langs: [LOCALE], processLocally })
+      .then((s) => log(`available(${LOCALE}, processLocally=${processLocally}) -> ${s}`))
+      .catch((e) => log(`available() failed: ${e}`));
+  }
+}
+$("install").onclick = async () => {
+  if (!SR || typeof SR.install !== "function") return log("install() not supported");
+  try { log(`install(${LOCALE}) -> ${await SR.install({ langs: [LOCALE] })}`); } catch (e) { log(`install() failed: ${e}`); }
+};
+
+let selected = -1;
+SENTENCES.forEach((s, i) => {
+  const li = document.createElement("li");
+  li.textContent = s;
+  li.style.cursor = "pointer";
+  li.onclick = () => {
+    selected = selected === i ? -1 : i;
+    for (const [j, el] of [...$("sentences").children].entries()) el.style.background = j === selected ? "#F7E2CC" : "";
+  };
+  $("sentences").append(li);
+});
+
+const results = [];
+let rec = null, pressedAt = 0, releasedAt = 0, firstInterimAt = 0, finalText = "", target = -1;
+
+function startTalking() {
+  if (!SR) return log("no SpeechRecognition in this browser");
+  rec = new SR();
+  rec.lang = LOCALE;
+  rec.continuous = true;
+  rec.interimResults = true;
+  if ($("local").checked) rec.processLocally = true;
+  if ($("bias").checked && window.SpeechRecognitionPhrase) {
+    try { rec.phrases = VOCAB.map((p) => new SpeechRecognitionPhrase(p, 3.0)); } catch (e) { log(`phrases failed: ${e}`); }
+  }
+  pressedAt = performance.now(); firstInterimAt = 0; releasedAt = 0; finalText = ""; target = selected;
+  rec.onresult = (ev) => {
+    if (!firstInterimAt) firstInterimAt = performance.now();
+    let interim = "";
+    finalText = "";
+    for (const r of ev.results) {
+      if (r.isFinal) finalText += r[0].transcript;
+      else interim += r[0].transcript;
+    }
+    $("interim").textContent = finalText + interim;
+  };
+  rec.onerror = (ev) => log(`recognition error: ${ev.error} ${ev.message ?? ""}`);
+  rec.onend = finish;
+  rec.start();
+  $("mic").textContent = "MIC ON"; $("mic").classList.add("on");
+}
+
+function stopTalking() {
+  releasedAt = performance.now();
+  rec?.stop();
+  $("mic").textContent = "MIC OFF"; $("mic").classList.remove("on");
+}
+
+function finish() {
+  const done = performance.now();
+  const heard = finalText.trim();
+  const expected = target >= 0 ? SENTENCES[target] : "";
+  const row = {
+    mode: `${$("local").checked ? "on-device" : "default"}${$("bias").checked ? "+phrases" : ""}`,
+    expected, heard,
+    wer: expected ? wer(expected, heard).toFixed(2) : "",
+    normWer: expected ? normalizedWer(expected, heard).toFixed(2) : "",
+    firstInterim: firstInterimAt ? Math.round(firstInterimAt - pressedAt) : "",
+    finalAfterRelease: releasedAt ? Math.round(done - releasedAt) : "",
+  };
+  results.push(row);
+  const tr = document.createElement("tr");
+  for (const v of [results.length, row.mode, row.expected, row.heard, row.wer, row.normWer, row.firstInterim, row.finalAfterRelease]) {
+    const td = document.createElement("td"); td.textContent = String(v); tr.append(td);
+  }
+  if (row.normWer && Number(row.normWer) > 0.15) tr.classList.add("bad");
+  $("rows").append(tr);
+  log(`final: "${heard}"`);
+  rec = null;
+}
+
+addEventListener("keydown", (e) => {
+  if (e.code !== "Space" || e.repeat || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return;
+  e.preventDefault();
+  if (!rec) startTalking();
+});
+addEventListener("keyup", (e) => {
+  if (e.code !== "Space" || !rec) return;
+  e.preventDefault();
+  stopTalking();
+});
+
+function loadVoices() {
+  const voices = speechSynthesis.getVoices().filter((v) => v.lang.startsWith("en"));
+  $("voice").innerHTML = "";
+  for (const v of voices) {
+    const o = document.createElement("option");
+    o.value = v.name;
+    o.textContent = `${v.name} (${v.lang}, ${v.localService ? "local" : "REMOTE"})`;
+    $("voice").append(o);
+  }
+  log(`voices: ${voices.length} English, ${voices.filter((v) => v.localService).length} local`);
+}
+loadVoices();
+speechSynthesis.addEventListener("voiceschanged", loadVoices);
+
+$("speak").onclick = () => {
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance($("say").value);
+  u.voice = speechSynthesis.getVoices().find((v) => v.name === $("voice").value) ?? null;
+  u.lang = LOCALE;
+  u.rate = Number($("rate").value);
+  const t0 = performance.now();
+  u.onstart = () => { $("ttsStat").textContent = `started after ${Math.round(performance.now() - t0)} ms`; };
+  u.onend = () => log(`tts "${u.voice?.name}": start ${$("ttsStat").textContent}, total ${Math.round(performance.now() - t0)} ms`);
+  u.onerror = (e) => log(`tts error: ${e.error}`);
+  speechSynthesis.speak(u);
+};
+
+$("copy").onclick = () => {
+  const md = ["| mode | expected | heard | WER | normalized WER | first interim ms | final after release ms |", "| --- | --- | --- | --- | --- | --- | --- |",
+    ...results.map((r) => `| ${r.mode} | ${r.expected} | ${r.heard} | ${r.wer} | ${r.normWer} | ${r.firstInterim} | ${r.finalAfterRelease} |`)].join("\n");
+  navigator.clipboard.writeText(`${md}\n\nEnvironment:\n${env.join("\n")}\n\nLog:\n${$("log").value}`);
+  log("copied");
+};
+</script>
+</body>
+</html>

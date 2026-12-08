@@ -1,0 +1,6 @@
+{
+  "name": "@kobayashi/server",
+  "private": true,
+  "type": "module",
+  "description": "Kobayashi local MCP server (stdio) and HTTP/WebSocket server for the UI. Built in M1."
+}

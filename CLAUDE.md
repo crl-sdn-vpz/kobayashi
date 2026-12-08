@@ -1,0 +1,48 @@
+# Kobayashi
+
+Interview simulator for engineers that runs inside the user's own AI tool. KICKOFF.md is the source
+of truth for scope and decisions; read it before starting a milestone. Spike findings: docs/spikes/.
+
+## Architecture in one breath
+
+- `skills/kobayashi/`: markdown that makes the host model the interviewer (conduct, round playbooks, rubrics,
+  research, feedback). Interviewer behaviour lives here, never hard-coded in the server.
+- `server/`: local MCP server. MCP over stdio to the host; HTTP + WebSocket to the UI. Owns sessions,
+  timers, the event log and storage. `src/tools/` one file per MCP tool, `src/engine/` round engine,
+  `src/store/` session files.
+- `ui/`: localhost simulator page. React + Vite; Monaco (M3), Excalidraw (M4).
+- The model never runs inside Kobayashi: no API key, no model calls. A round is `say` then `listen`;
+  the model never polls and never tracks time.
+- Storage: plain files under `~/.kobayashi/sessions/<session-id>/`. `rounds/<n>/events.jsonl` is the
+  append-only source of truth for a round.
+
+## Stack
+
+- TypeScript everywhere, Node 24 (`.nvmrc`), pnpm workspaces (`server`, `ui`, `spikes/*`).
+- Node runs `.ts` directly (type stripping): only erasable syntax (no enums, namespaces, parameter
+  properties). Relative imports use the `.ts` extension.
+- Official MCP TypeScript SDK v2: `@modelcontextprotocol/server` (stdio at `/stdio`, `serveStdio`,
+  `registerTool` with `z.object` from `zod/v4`, request context on `ctx.mcpReq`). Not the v1
+  `@modelcontextprotocol/sdk`. Check its current docs before writing server code; do not rely on
+  memory for SDK, plugin or skill packaging details.
+- Ships as one Claude Code plugin (skill + MCP server); see docs/spikes/03-skill-packaging.md.
+  Dev loop: `claude --plugin-dir <plugin root>`.
+- Timing uses a monotonic clock (`performance.now()`); `Date` is for log timestamps only.
+- Biome for format and lint, `tsc` for typechecking. `just check` runs everything.
+- Browser speech only: Web Speech API in, `speechSynthesis` out, push-to-talk on Space. English only;
+  strings and speech locale live in one config.
+
+## Working rules
+
+- One milestone at a time (M0..M6 in KICKOFF.md). At the end of each: stop, summarise what works,
+  wait for approval.
+- Decisions in KICKOFF.md are closed. If one turns out wrong, say so and propose the change; never
+  work around it silently.
+- Small commits, Conventional Commits, one task per branch (`<type>/<slug>`); never commit to main.
+- Tests for the round engine and the store from M1 on. Leave the repo passing `just check`.
+- Ask before adding a dependency that KICKOFF.md does not already name.
+- Nothing leaves the machine except what the host model and the browser speech service already
+  send. No telemetry, no analytics, no remote fonts or CDNs at runtime.
+- Integrity signals are reported, never enforced, and never change a verdict automatically.
+- stdio MCP server: stdout is the protocol. Log to stderr or a file, never `console.log`.
+- Light theme only; design tokens and fonts are in KICKOFF.md, screens in the mockups artifact.

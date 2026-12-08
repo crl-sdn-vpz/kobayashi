@@ -1,0 +1,21 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Claude Code local
+.claude/settings.local.json
+*.local.*
+
+# Node
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Windows download markers (WSL)
+*:Zone.Identifier
+
+# OS / editors
+.DS_Store
+Thumbs.db
