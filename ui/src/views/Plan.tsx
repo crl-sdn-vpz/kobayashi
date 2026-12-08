@@ -20,17 +20,9 @@ interface PlanProps {
   /** Asks for the microphone (from the click, so the browser allows it), then sends `message`. */
   startWith: (round: number, message: ClientMessage) => void;
   /** The round waiting for microphone permission, if any. */
-  micFor: number | null;
 }
 
-export function PlanView({
-  current,
-  modelState,
-  send,
-  onOpenDebrief,
-  startWith,
-  micFor,
-}: PlanProps) {
+export function PlanView({ current, modelState, send, onOpenDebrief, startWith }: PlanProps) {
   const { session, plan, rounds, researchSaved } = current;
   const [change, setChange] = useState("");
   const [changeSent, setChangeSent] = useState(false);
@@ -58,7 +50,7 @@ export function PlanView({
   const accepted = plan.status === "accepted";
 
   const starting = current.startingRound;
-  const busy = micFor !== null || starting !== null || current.active !== null;
+  const busy = starting !== null || current.active !== null;
   const start = (round: number) =>
     startWith(round, { type: "round_request", sessionId: session.id, round });
 
@@ -67,7 +59,7 @@ export function PlanView({
       <section>
         <span className="label primary">{label}</span>
         <h1>{s.title(plan.rounds.length)}</h1>
-        <StartingBanner micFor={micFor} starting={starting} />
+        <StartingBanner starting={starting} />
         {plan.basis && <p className="lead">{plan.basis}</p>}
         <dl className="spec">
           <dt>{s.classification}</dt>
@@ -142,10 +134,10 @@ export function PlanView({
                     <span className="label">{s.notAvailable}</span>
                   ) : !accepted ? (
                     <span />
-                  ) : micFor === n || starting === n ? (
+                  ) : starting === n ? (
                     <span className="btn working-line" aria-live="polite">
                       <span className="spinner" aria-hidden="true" />
-                      {micFor === n ? strings.starting.micButton : strings.starting.button}
+                      {strings.starting.button}
                     </span>
                   ) : (
                     <button
@@ -331,18 +323,12 @@ function Building({ label, hasCompany, researchSaved, working }: BuildingProps) 
 }
 
 /** Shown from the click on Start until the round opens, so the wait is never silent. */
-export function StartingBanner({
-  micFor,
-  starting,
-}: {
-  micFor: number | null;
-  starting: number | null;
-}) {
-  if (micFor === null && starting === null) return null;
+export function StartingBanner({ starting }: { starting: number | null }) {
+  if (starting === null) return null;
   return (
     <p className="starting-banner" role="status">
       <span className="spinner" aria-hidden="true" />
-      {micFor !== null ? strings.starting.mic(micFor) : strings.starting.round(starting as number)}
+      {strings.starting.round(starting)}
     </p>
   );
 }

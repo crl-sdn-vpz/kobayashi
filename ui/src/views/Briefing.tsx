@@ -10,7 +10,11 @@ import {
   type SessionSummary,
 } from "@kobayashi/protocol";
 import { type FormEvent, useState } from "react";
+import { Kobi } from "../components/Kobi.tsx";
+import { Overprint } from "../components/Overprint.tsx";
+import { Segmented } from "../components/Segmented.tsx";
 import { strings } from "../strings.ts";
+import { findTopics } from "../topics.ts";
 
 const sessionName = (session: SessionSummary) =>
   `${session.company ? `${session.company} · ` : ""}${session.role}`;
@@ -56,7 +60,14 @@ export function BriefingView({ from, send, onBack }: BriefingProps) {
   const [seniority, setSeniority] = useState<string>(
     s.seniorities.find((l) => l.toLowerCase() === b?.seniority.toLowerCase()) ?? "Senior",
   );
-  const [jd, setJd] = useState(b ? (b.jobDescription ?? (b.topics ?? []).join("\n")) : "");
+  const [jd, setJd] = useState(b?.jobDescription ?? "");
+  const [topics, setTopics] = useState<string[]>(b?.topics ?? []);
+  const [newTopic, setNewTopic] = useState("");
+  const found = findTopics(jd).filter((t) => !topics.includes(t));
+  const addTopic = (topic: string) => {
+    const t = topic.trim();
+    if (t && !topics.some((x) => x.toLowerCase() === t.toLowerCase())) setTopics([...topics, t]);
+  };
   const [company, setCompany] = useState(b?.company ?? "");
   const [known, setKnown] = useState((b?.knownQuestions ?? []).join("\n"));
   const [links, setLinks] = useState<string[]>((b?.links ?? []).map((l) => l.url));
@@ -92,6 +103,7 @@ export function BriefingView({ from, send, onBack }: BriefingProps) {
       pace,
       ...copy?.extra,
       ...(jd.trim() ? { jobDescription: jd.trim() } : {}),
+      ...(topics.length ? { topics } : {}),
       ...(company.trim() ? { company: company.trim() } : {}),
       ...(lines(known).length ? { knownQuestions: lines(known) } : {}),
       ...(links.some((l) => l.trim())
@@ -117,160 +129,112 @@ export function BriefingView({ from, send, onBack }: BriefingProps) {
   };
 
   return (
-    <main className="page">
-      <section>
-        <div className="stack">
-          <button type="button" className="link-button" onClick={onBack}>
-            {s.back}
-          </button>
-          <span className="label primary">{s.eyebrow}</span>
-          <h1>{s.title}</h1>
-          <p className="lead">{s.lead}</p>
-        </div>
-        {copy && (
+    <main className="brief">
+      <div className="brief-head">
+        <button type="button" className="link-button" onClick={onBack}>
+          {s.back}
+        </button>
+        <Overprint>{s.title}</Overprint>
+        {copy ? (
           <div className="copy-note" role="status">
             <span>{s.copyNote(sessionName(copy.from))}</span>
             <button type="button" className="btn small" onClick={() => setCopy(null)}>
               {s.copyCancel}
             </button>
           </div>
+        ) : (
+          <p className="lead">{s.lead}</p>
         )}
-        <form className="stack" style={{ gap: 28 }} onSubmit={submit} noValidate>
-          <div className="split">
-            <div className="field">
-              <label htmlFor="role">{s.role}</label>
-              <input
-                id="role"
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-                placeholder="Backend Engineer"
-                required
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="seniority">{s.seniority}</label>
-              <select
-                id="seniority"
-                value={seniority}
-                onChange={(e) => setSeniority(e.target.value)}
-              >
-                {s.seniorities.map((level) => (
-                  <option key={level}>{level}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <div className="field">
-            <label htmlFor="jd">{s.jd}</label>
-            <textarea
-              id="jd"
-              rows={7}
-              value={jd}
-              onChange={(e) => setJd(e.target.value)}
-              placeholder={s.jdPlaceholder}
-            />
-          </div>
-          <fieldset>
-            <legend className="legend">
-              {s.context} <span className="muted">{s.optional}</span>
-            </legend>
-            <div className="field small">
-              <label htmlFor="company">{s.company}</label>
-              <input id="company" value={company} onChange={(e) => setCompany(e.target.value)} />
-            </div>
-            <div className="field small">
-              <label htmlFor="known">{s.known}</label>
-              <textarea
-                id="known"
-                rows={3}
-                value={known}
-                onChange={(e) => setKnown(e.target.value)}
-              />
-            </div>
-            <div className="field small">
-              <span className="label">{s.links}</span>
-              {links.map((link, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity besides their position
-                <div className="row" key={i}>
-                  <input
-                    aria-label={`${s.links} ${i + 1}`}
-                    type="url"
-                    value={link}
-                    onChange={(e) => setLinks(links.map((l, j) => (j === i ? e.target.value : l)))}
-                    placeholder="https://"
-                    style={{
-                      flex: 1,
-                      minHeight: 44,
-                      padding: "0 12px",
-                      borderRadius: 8,
-                      border: "1px solid var(--rule)",
-                      background: "var(--panel)",
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className="btn small"
-                    onClick={() => setLinks(links.filter((_, j) => j !== i))}
-                  >
-                    {s.removeLink}
-                  </button>
-                </div>
-              ))}
-              <div>
-                <button type="button" className="btn" onClick={() => setLinks([...links, ""])}>
-                  {s.addLink}
-                </button>
-              </div>
-            </div>
-            <div className="field small">
-              <span className="label">{s.resources}</span>
-              {uploads.map((u) => (
-                <div className="row" key={u.name}>
-                  <span style={{ flex: 1 }}>{u.name}</span>
-                  <button
-                    type="button"
-                    className="btn small"
-                    aria-label={s.removeFile(u.name)}
-                    onClick={() => setUploads(uploads.filter((x) => x.name !== u.name))}
-                  >
-                    ×
-                  </button>
-                </div>
-              ))}
-              {uploads.length < RESOURCE_MAX_FILES && (
-                <div>
-                  <label className="btn">
-                    {s.attach}
-                    <input
-                      type="file"
-                      multiple
-                      accept={RESOURCE_EXTENSIONS.join(",")}
-                      style={{ display: "none" }}
-                      onChange={(e) => {
-                        attach(e.target.files);
-                        e.target.value = "";
-                      }}
-                    />
-                  </label>
-                </div>
-              )}
-              {fileErrors.length > 0 && (
-                <ul className="errors" role="alert">
-                  {fileErrors.map((e) => (
-                    <li key={e}>{e}</li>
-                  ))}
-                </ul>
-              )}
-              <span className="muted" style={{ fontSize: 13 }}>
-                {s.resourcesNote}
-              </span>
+      </div>
+      <form className="brief-grid" onSubmit={submit} noValidate>
+        <div className="brief-post deal">
+          <label htmlFor="jd" className="label">
+            {s.jd}
+          </label>
+          <textarea
+            id="jd"
+            value={jd}
+            onChange={(e) => setJd(e.target.value)}
+            placeholder={s.jdPlaceholder}
+          />
+        </div>
+        <div className="brief-side">
+          <fieldset className="brief-block">
+            <legend className="ink-legend">{s.job}</legend>
+            <div className="underline-fields">
+              <label>
+                {s.role}
+                <input
+                  value={role}
+                  onChange={(e) => setRole(e.target.value)}
+                  placeholder="Backend Engineer"
+                  required
+                />
+              </label>
+              <label>
+                {s.company}
+                <input
+                  value={company}
+                  onChange={(e) => setCompany(e.target.value)}
+                  placeholder={s.companyPlaceholder}
+                />
+              </label>
             </div>
           </fieldset>
-          <fieldset>
-            <legend className="legend">{s.pace}</legend>
-            <div className="pace-options">
+          <fieldset className="brief-block">
+            <legend className="ink-legend">{s.topics}</legend>
+            <div className="chips">
+              {topics.map((t, i) => (
+                <button
+                  key={t}
+                  type="button"
+                  className="chip pop"
+                  style={{ animationDelay: `${i * 0.05}s` }}
+                  aria-label={s.removeTopic(t)}
+                  onClick={() => setTopics(topics.filter((x) => x !== t))}
+                >
+                  {t} ✕
+                </button>
+              ))}
+              {found.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  className="chip suggested"
+                  aria-label={s.addTopic(t)}
+                  onClick={() => addTopic(t)}
+                >
+                  + {t}
+                </button>
+              ))}
+              <input
+                className="chip-input"
+                aria-label={s.newTopic}
+                placeholder={s.newTopic}
+                value={newTopic}
+                onChange={(e) => setNewTopic(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter") return;
+                  e.preventDefault();
+                  addTopic(newTopic);
+                  setNewTopic("");
+                }}
+              />
+            </div>
+            <span className="muted small-print">{found.length ? s.foundHelp : s.topicsHelp}</span>
+          </fieldset>
+          <Segmented
+            name="seniority"
+            legend={s.seniority}
+            options={s.seniorities}
+            value={seniority}
+            onChange={setSeniority}
+          />
+          <fieldset className="brief-block">
+            <legend className="ink-legend">{s.pace}</legend>
+            <div className="ticks">
               {PACES.map((option) => (
-                <label key={option} className="pace-option" data-selected={pace === option}>
+                <label key={option} data-selected={pace === option}>
                   <input
                     type="radio"
                     name="pace"
@@ -278,12 +242,105 @@ export function BriefingView({ from, send, onBack }: BriefingProps) {
                     checked={pace === option}
                     onChange={() => setPace(option)}
                   />
-                  <span>{s.paces[option][0]}</span>
-                  <span className="muted">{s.paces[option][1]}</span>
+                  <span className="tick" aria-hidden="true">
+                    {pace === option ? "☒" : "☐"}
+                  </span>
+                  <span>
+                    <b>{s.paces[option][0]}</b> · {s.paces[option][1]}
+                  </span>
                 </label>
               ))}
             </div>
           </fieldset>
+          <details className="brief-more">
+            <summary>{s.more}</summary>
+            <div className="stack" style={{ gap: 18, marginTop: 14 }}>
+              <div className="field small">
+                <label htmlFor="known">{s.known}</label>
+                <textarea
+                  id="known"
+                  rows={3}
+                  value={known}
+                  onChange={(e) => setKnown(e.target.value)}
+                />
+              </div>
+              <div className="field small">
+                <span className="label">{s.links}</span>
+                {links.map((link, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity besides their position
+                  <div className="row" key={i}>
+                    <input
+                      aria-label={`${s.links} ${i + 1}`}
+                      type="url"
+                      value={link}
+                      onChange={(e) =>
+                        setLinks(links.map((l, j) => (j === i ? e.target.value : l)))
+                      }
+                      placeholder="https://"
+                      style={{ flex: 1 }}
+                    />
+                    <button
+                      type="button"
+                      className="btn small"
+                      onClick={() => setLinks(links.filter((_, j) => j !== i))}
+                    >
+                      {s.removeLink}
+                    </button>
+                  </div>
+                ))}
+                <div>
+                  <button
+                    type="button"
+                    className="btn small"
+                    onClick={() => setLinks([...links, ""])}
+                  >
+                    {s.addLink}
+                  </button>
+                </div>
+              </div>
+              <div className="field small">
+                <span className="label">{s.resources}</span>
+                {uploads.map((u) => (
+                  <div className="row" key={u.name}>
+                    <span style={{ flex: 1 }}>{u.name}</span>
+                    <button
+                      type="button"
+                      className="btn small"
+                      aria-label={s.removeFile(u.name)}
+                      onClick={() => setUploads(uploads.filter((x) => x.name !== u.name))}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+                {uploads.length < RESOURCE_MAX_FILES && (
+                  <div>
+                    <label className="btn small">
+                      {s.attach}
+                      <input
+                        type="file"
+                        multiple
+                        accept={RESOURCE_EXTENSIONS.join(",")}
+                        style={{ display: "none" }}
+                        onChange={(e) => {
+                          attach(e.target.files);
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+                  </div>
+                )}
+                {fileErrors.length > 0 && (
+                  <ul className="errors" role="alert">
+                    {fileErrors.map((e) => (
+                      <li key={e}>{e}</li>
+                    ))}
+                  </ul>
+                )}
+                <span className="muted small-print">{s.resourcesNote}</span>
+              </div>
+            </div>
+          </details>
           {errors.length > 0 && (
             <ul className="errors" role="alert">
               {errors.map((e) => (
@@ -291,16 +348,20 @@ export function BriefingView({ from, send, onBack }: BriefingProps) {
               ))}
             </ul>
           )}
-          <div className="row" style={{ gap: 20 }}>
+          <div className="row" style={{ gap: 22 }}>
             <button type="submit" className="btn primary">
               {s.submit}
             </button>
-            <span className="muted" style={{ fontSize: 13 }}>
-              {s.saved}
-            </span>
+            <span className="muted small-print">{s.saved}</span>
           </div>
-        </form>
-      </section>
+        </div>
+        <div className="brief-kobi" aria-hidden="true">
+          <Kobi mood={jd.trim() ? "think" : "idle"} size={100} />
+          <span className="hand">
+            {jd.trim() ? s.kobiFound(found.length + topics.length) : s.kobiWaiting}
+          </span>
+        </div>
+      </form>
     </main>
   );
 }

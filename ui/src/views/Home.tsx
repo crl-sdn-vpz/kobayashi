@@ -17,10 +17,11 @@ interface HomeProps {
   send: (message: ClientMessage) => void;
   /** Opens the brief, empty or filled from a saved session's briefing. */
   onBrief: (from: SessionSummary | null) => void;
+  onWarmup: () => void;
 }
 
 /** The first page: where you left off, three ways in, and every session as a ticket stub. */
-export function HomeView({ state, connected, send, onBrief }: HomeProps) {
+export function HomeView({ state, connected, send, onBrief, onWarmup }: HomeProps) {
   const stubs = useMemo(() => toStubs(state?.sessions ?? []), [state?.sessions]);
   const [query, setQuery] = useState("");
   const [showArchive, setShowArchive] = useState(false);
@@ -114,8 +115,13 @@ export function HomeView({ state, connected, send, onBrief }: HomeProps) {
         <div className="ways-wrap">
           <nav className="ways deal" aria-label="New interview">
             <span className="ways-title">{s.poison}</span>
-            {[s.warmup, s.jobPost].map(([title, help]) => (
-              <button key={title} type="button" className="way" onClick={() => onBrief(null)}>
+            {(
+              [
+                [s.warmup, onWarmup],
+                [s.jobPost, () => onBrief(null)],
+              ] as const
+            ).map(([[title, help], open]) => (
+              <button key={title} type="button" className="way" onClick={open}>
                 <span>{title}</span>
                 <span>{help}</span>
               </button>

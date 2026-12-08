@@ -43,7 +43,7 @@ call `listen` again. React to what it returns:
 
 | `listen` returns | Do |
 | --- | --- |
-| `briefing_submitted` | `session_load` it. Read every file in `studyMaterial` (the user's uploads): plan with it, and draw prep tips from it. If a company is named and `researchCopied` is false, research it (`research.md`) and `research_save`; when true, the session started over from an earlier one and its research is already loaded, so do not search again. Then plan (below) and `plan_save` as `proposed`. |
+| `briefing_submitted` | `session_load` it. Read every file in `studyMaterial` (the user's uploads): plan with it, and draw prep tips from it. If a company is named and `researchCopied` is false, research it (`research.md`) and `research_save`; when true, the session started over from an earlier one and its research is already loaded, so do not search again. Then plan (below) and `plan_save` as `proposed`. A quick warm-up (`warmup` in the briefing) skips research and gets one round of at most 15 minutes on its topics. |
 | `plan_change_requested` | Revise the plan as asked (keep what they did not mention) and `plan_save` as `proposed` again. |
 | `plan_accepted` | `prep_save` round 1 (see Prep below). Then, for every coding round with a `stack`, write its problem and `challenge_save` it (`challenges.md`), one round at a time. The user starts rounds from the page. |
 | `session_opened` | `session_load` it. No plan yet: plan it. A round started without a verdict was interrupted: offer, in the chat, to decide it from the log with `round_end`, or let them restart it from the page. |

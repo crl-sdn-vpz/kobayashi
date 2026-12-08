@@ -127,6 +127,9 @@ export type Pace = (typeof PACES)[number];
 /** Realistic pace: seconds the candidate has, after a question is spoken, to start answering. */
 export const ANSWER_WINDOW_MS = 5_000;
 
+/** A quick warm-up is one round of at most this many minutes. */
+export const WARMUP_MAX_MINUTES = 15;
+
 export const briefingSchema = z
   .object({
     role: z.string().trim().min(1).describe("Role title, e.g. 'Backend Engineer'"),
@@ -149,6 +152,12 @@ export const briefingSchema = z
       .array(linkSchema)
       .optional()
       .describe("Study material or reference links the user gave"),
+    warmup: z
+      .boolean()
+      .optional()
+      .describe(
+        `Quick warm-up: plan exactly one round of at most ${WARMUP_MAX_MINUTES} minutes on the topics, with no company research`,
+      ),
   })
   .refine((b) => b.jobDescription !== undefined || (b.topics?.length ?? 0) > 0, {
     message: "give a job description or at least one topic",

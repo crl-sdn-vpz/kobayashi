@@ -22,6 +22,7 @@ import {
   RESOURCE_MAX_BYTES,
   SESSION_ID,
   type Session,
+  WARMUP_MAX_MINUTES,
   type StoredEvent,
   sessionSchema,
   storedEventSchema,
@@ -399,6 +400,8 @@ function renderBriefing(b: Briefing): string {
     `SENIORITY: ${b.seniority}`,
     `COMPANY: ${b.company ?? "none"}`,
   ];
+  if (b.warmup)
+    parts.push(`FORMAT: quick warm-up, one round of at most ${WARMUP_MAX_MINUTES} minutes`);
   if (b.jobDescription) parts.push("", "## Job description", "", b.jobDescription.trim());
   if (b.topics?.length) parts.push("", "## Topics", "", ...b.topics.map((t) => `- ${t}`));
   if (b.knownQuestions?.length)

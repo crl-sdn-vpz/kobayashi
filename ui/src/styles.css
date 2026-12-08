@@ -998,6 +998,7 @@ details ul {
   gap: 16px;
   padding: 14px 16px;
   background: var(--highlight);
+  max-width: 760px;
   font-size: 14px;
   animation: enter 0.3s ease-out;
 }
@@ -1393,6 +1394,10 @@ span.btn.working-line {
 }
 .overprint > span {
   grid-area: 1 / 1;
+  position: relative;
+}
+.overprint-blue {
+  z-index: 1;
 }
 .overprint-pink {
   color: var(--coral);
@@ -1690,4 +1695,289 @@ span.btn.working-line {
 .home-foot {
   font-size: 14px;
   text-align: right;
+}
+
+/* Brief */
+.brief {
+  position: relative;
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 28px 40px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.brief-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+.brief-head h1 {
+  max-width: 880px;
+  font-size: clamp(48px, 6vw, 84px);
+  line-height: 0.95;
+}
+.brief-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 48px;
+  align-items: flex-start;
+}
+.brief-post {
+  flex: 1 1 480px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 24px 26px 40px;
+  background: var(--panel);
+  rotate: -1deg;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 97%,
+    94% 100%,
+    86% 98%,
+    74% 100%,
+    60% 98%,
+    44% 100%,
+    30% 98%,
+    16% 100%,
+    6% 98%,
+    0 100%
+  );
+}
+.brief-post textarea {
+  min-height: 460px;
+  border: 0;
+  background: transparent;
+  resize: vertical;
+  line-height: 1.55;
+}
+.brief-post textarea:focus-visible {
+  outline: 2px dashed var(--coral);
+}
+.brief-side {
+  flex: 1 1 520px;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+.brief-block,
+.segmented {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ink-legend {
+  padding: 0;
+  margin-bottom: 10px;
+  font-family: var(--headline);
+  font-size: 26px;
+  color: var(--primary);
+}
+.underline-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 24px;
+}
+.underline-fields label {
+  flex: 1 1 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+}
+.underline-fields input,
+.chip-input {
+  padding: 6px 2px;
+  border: 0;
+  border-bottom: 3px dashed var(--primary);
+  background: transparent;
+  font-size: 19px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.chip {
+  padding: 6px 14px;
+  border: 2px solid var(--primary);
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  background: var(--tint);
+  color: var(--ink);
+  font-size: 16px;
+}
+.chip.suggested {
+  background: transparent;
+  border-style: dashed;
+}
+.chip-input {
+  width: 140px;
+  font-size: 16px;
+}
+.small-print {
+  font-size: 13px;
+}
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: flex-start;
+  border: 3px solid var(--primary);
+}
+.segments label {
+  padding: 10px 18px;
+  cursor: pointer;
+}
+.segments label[data-selected="true"] {
+  background: var(--primary);
+  color: var(--ground);
+}
+.segments input,
+.ticks input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.segments label:has(input:focus-visible),
+.ticks label:has(input:focus-visible) {
+  outline: 2px solid var(--coral);
+  outline-offset: 2px;
+}
+.ticks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ticks label {
+  display: flex;
+  gap: 10px;
+  cursor: pointer;
+}
+.ticks .tick {
+  font-size: 22px;
+  line-height: 1;
+  color: var(--primary);
+}
+.brief-more summary {
+  margin: 0;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--primary);
+}
+.brief-kobi {
+  position: absolute;
+  top: 48px;
+  right: 40px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 300px;
+  pointer-events: none;
+}
+
+/* Lobby: the microphone check before a round */
+.paper {
+  background: var(--panel);
+}
+.lobby {
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 28px 40px 64px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 56px;
+  align-items: flex-start;
+}
+.lobby-main {
+  flex: 1 1 520px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+}
+.lobby-main h1 {
+  font-size: clamp(56px, 7vw, 96px);
+}
+.meter {
+  width: min(560px, 100%);
+  min-height: 260px;
+  padding: 28px;
+  border: 4px solid var(--primary);
+  box-shadow: 8px 8px 0 var(--primary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  text-align: center;
+}
+.meter-bars {
+  height: 120px;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.meter-bars span {
+  width: 18px;
+  height: 120px;
+  transform-origin: bottom;
+  transition: transform 0.08s linear;
+  background: var(--primary);
+}
+.meter-bars span[data-ink="pink"] {
+  background: var(--coral);
+}
+.meter[data-mic="denied"] {
+  border-color: var(--red);
+  box-shadow: 8px 8px 0 var(--tint);
+}
+.meter-text {
+  font-weight: 700;
+}
+.lobby-side {
+  flex: 1 1 420px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 28px;
+}
+.expect {
+  width: 100%;
+  padding: 24px 28px;
+  rotate: 1deg;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.expect ul {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.65;
+}
+.lobby-kobi {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+}
+.bubble {
+  margin: 0 0 40px;
+  max-width: 320px;
+  padding: 14px 18px;
+  background: var(--panel);
+  border: 3px solid var(--primary);
+  border-radius: 22px 22px 22px 4px;
+  font-size: 17px;
+}
+.btn.primary:disabled {
+  background: var(--highlight);
+  border-color: var(--highlight);
+  box-shadow: 5px 5px 0 var(--rule);
 }
