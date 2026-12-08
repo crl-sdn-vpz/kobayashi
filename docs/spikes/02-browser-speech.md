@@ -30,31 +30,62 @@ can open it. localhost is a secure context, so the microphone works without HTTP
 - **Voices.** Load them on `voiceschanged`. `localService: false` means a remote synthesizer.
   Chrome's "Google …" voices are remote, so a local voice keeps the interviewer's text on the machine.
 
-## Measurements
+## Measurements (2026-12-08, Windows Chrome 158, one speaker, default mode)
 
-**Pending: needs a person, a microphone and Chrome.** This session cannot capture audio, so none of
-the accuracy or latency numbers are measured yet. To fill this in, run `just spike-speech`, open the
-page in Windows Chrome, read the ten sentences once in each mode (default; on-device if available;
-each with phrases), then paste "Copy results" here.
+Environment:
+- `SpeechRecognition` is unprefixed; `processLocally`, `available()` and `SpeechRecognitionPhrase` all
+  exist.
+- `available(en-US)`: `available` for server recognition, `downloadable` for on-device.
+- `install(en-US)` returned `false`, so **on-device recognition could not be tested**.
+- Voices: 6 English, 3 of them local.
 
-| Mode                | Median WER | Worst terms | First interim (ms) | Final after release (ms) |
-| ------------------- | ---------- | ----------- | ------------------ | ------------------------ |
-| default             |            |             |                    |                          |
-| default + phrases   |            |             |                    |                          |
-| on-device           |            |             |                    |                          |
-| on-device + phrases |            |             |                    |                          |
+Raw WER counts differences that keep the meaning (useEffect / use effect, re-renders / rerenders,
+dp of i / DP of I, 429 / four twenty nine). Normalized WER (`spikes/browser-speech/score.js`, now
+used by the page) ignores case, punctuation, hyphens, split or joined compounds, digits against spoken
+numbers, and spoken symbols. Both columns come from that scorer, run on the pasted results.
 
-## Decision (provisional until the table is filled)
+| # | Heard (meaning-changing errors in bold) | Raw WER | Normalized WER |
+| --- | --- | --- | --- |
+| 1 | I would put a **reddish cash** in front of the postgres database and invalidate on **right** | 0.19 | 0.19 |
+| 2 | the hash map lookup is O of one on average and **of an** in the worst case | 0.11 | 0.11 |
+| 3 | we can use Kafka with **Eden parking customers** and an exactly once outbox pattern | 0.23 | 0.23 |
+| 4 | Let Me Trace the binary search with **a red** 1357 and Target 5 | 0.44 | 0.15 |
+| 5 | the react component rerenders because use effect has a missing dependency | 0.36 | 0.00 |
+| 6 | I would **start** by user ID and use consistent hashing **through balance** the **notes** | 0.29 | 0.29 |
+| 7 | kubernetes runs the pods behind an Ingress **without** horizontal **post how to scalar** | 0.50 | 0.50 |
+| 8 | this is a dynamic programming problem the recurrence is DP of I = DP of i - 1 + DP of i - 2 | 0.25 | 0.00 |
+| 9 | use a **main** heap of size K so the time complexity is **in lock** k | 0.20 | 0.20 |
+| 10 | the API returns a 429 with a retry after **Heather** when the token bucket is empty | 0.22 | 0.06 |
+| | **Median** | **0.24** | **0.17** |
 
-- Keep the KICKOFF choice: Web Speech API in, `speechSynthesis` out, push-to-talk on Space. Nothing
-  found so far contradicts it.
-- M2 recognition setup:
-  - Use on-device recognition when `available()` says so, and default (server) recognition otherwise.
-  - Show which mode is active, and say plainly when audio goes to Google.
-  - Fill `phrases` from the round's plan (topics, company stack, problem terms) where supported.
-- Prefer a local voice; fall back to remote voices and label them.
-- The transcript stays editable before an answer is sent. Code identifiers are typed in the editor,
-  not dictated.
-- Revisit only if the measured median WER on the technical set is above about 15%, or
-  final-after-release latency is above about 1.5 s. Then the fallback is typed answers with voice
-  output only. That is a scope change I would bring back, not apply silently.
+- **Latency is not a problem.** The final transcript arrives 103–150 ms after Space is released
+  (median 127 ms). "First interim" (1.3–2.0 s) runs from key press, so it includes the time before
+  the speaker starts talking. It is not recognizer latency.
+- **Accuracy is the problem, and it sits in technical terms**: Redis, idempotent, shard,
+  autoscaler, min heap, n log k, header. Those are the words the interviewer judges on. Most can be
+  recovered from context ("reddish cash in front of the postgres database"). Some can't: "with a"
+  became "without", which flips the meaning, and "shard" became "start".
+- Not yet measured: phrase biasing (`phrases`) and on-device recognition.
+
+## Decision
+
+The normalized median (17%) is above the 15% revisit line set above. I am **not** falling back to
+typed answers yet, because the strongest fix, phrase biasing, is available in this Chrome but was
+not tested. Recommended for M2:
+
+1. Keep the KICKOFF choice: Web Speech API in, `speechSynthesis` out, push-to-talk on Space.
+2. **Phrase biasing from the plan.** Fill `phrases` from the round's focus, signals, company stack and
+   problem terms.
+3. **The candidate confirms the transcript.** It is shown live while speaking and stays editable
+   after Space is released. The answer is sent only on confirm (Enter), or automatically after a
+   short pause with a visible countdown. Editing is the main guard against errors like "without".
+4. **Skill rule.** Answers may be speech transcripts. Read them phonetically. Never count a
+   transcription error against the candidate. When a signal hinges on one ambiguous term, ask the
+   candidate to confirm it.
+5. Use on-device recognition when `available()` reports `available`; it does not today (`install()`
+   returned `false`). Show which mode is active, and say plainly when audio goes to Google.
+6. Prefer a local voice for output (3 available); label remote voices.
+
+**Re-measure at the start of M2 with phrases on.** If the normalized median is still above 15%, I
+will bring back the typed-answer fallback as a scope proposal. Code identifiers are typed in the
+editor in any case (M3).

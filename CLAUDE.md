@@ -5,7 +5,7 @@ of truth for scope and decisions; read it before starting a milestone. Spike fin
 
 ## Architecture in one breath
 
-- `skill/`: markdown that makes the host model the interviewer (conduct, round playbooks, rubrics,
+- `skills/kobayashi/`: markdown that makes the host model the interviewer (conduct, round playbooks, rubrics,
   research, feedback). Interviewer behaviour lives here, never hard-coded in the server.
 - `server/`: local MCP server. MCP over stdio to the host; HTTP + WebSocket to the UI. Owns sessions,
   timers, the event log and storage. `src/tools/` one file per MCP tool, `src/engine/` round engine,

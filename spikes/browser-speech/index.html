@@ -48,7 +48,7 @@
 
 <section>
   <h2>Results</h2>
-  <table><thead><tr><th>#</th><th>mode</th><th>expected</th><th>heard</th><th>WER</th><th>first interim (ms)</th><th>final after release (ms)</th></tr></thead>
+  <table><thead><tr><th>#</th><th>mode</th><th>expected</th><th>heard</th><th>WER</th><th>normalized WER</th><th>first interim (ms)</th><th>final after release (ms)</th></tr></thead>
   <tbody id="rows"></tbody></table>
   <p><button id="copy" type="button">Copy results as markdown</button></p>
   <h2>Log</h2>
@@ -56,6 +56,7 @@
 </section>
 
 <script type="module">
+import { normalizedWer, wer } from "./score.js";
 const LOCALE = "en-US";
 const SENTENCES = [
   "I would put a Redis cache in front of the Postgres database and invalidate on write",
@@ -109,17 +110,6 @@ SENTENCES.forEach((s, i) => {
   $("sentences").append(li);
 });
 
-function words(t) { return t.toLowerCase().replace(/[^a-z0-9' ]+/g, " ").split(/\s+/).filter(Boolean); }
-function wer(ref, hyp) {
-  const r = words(ref), h = words(hyp);
-  const d = Array.from({ length: r.length + 1 }, (_, i) => [i, ...Array(h.length).fill(0)]);
-  for (let j = 1; j <= h.length; j++) d[0][j] = j;
-  for (let i = 1; i <= r.length; i++)
-    for (let j = 1; j <= h.length; j++)
-      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (r[i - 1] === h[j - 1] ? 0 : 1));
-  return r.length ? d[r.length][h.length] / r.length : 0;
-}
-
 const results = [];
 let rec = null, pressedAt = 0, releasedAt = 0, firstInterimAt = 0, finalText = "", target = -1;
 
@@ -164,15 +154,16 @@ function finish() {
     mode: `${$("local").checked ? "on-device" : "default"}${$("bias").checked ? "+phrases" : ""}`,
     expected, heard,
     wer: expected ? wer(expected, heard).toFixed(2) : "",
+    normWer: expected ? normalizedWer(expected, heard).toFixed(2) : "",
     firstInterim: firstInterimAt ? Math.round(firstInterimAt - pressedAt) : "",
     finalAfterRelease: releasedAt ? Math.round(done - releasedAt) : "",
   };
   results.push(row);
   const tr = document.createElement("tr");
-  for (const v of [results.length, row.mode, row.expected, row.heard, row.wer, row.firstInterim, row.finalAfterRelease]) {
+  for (const v of [results.length, row.mode, row.expected, row.heard, row.wer, row.normWer, row.firstInterim, row.finalAfterRelease]) {
     const td = document.createElement("td"); td.textContent = String(v); tr.append(td);
   }
-  if (row.wer && Number(row.wer) > 0.2) tr.classList.add("bad");
+  if (row.normWer && Number(row.normWer) > 0.15) tr.classList.add("bad");
   $("rows").append(tr);
   log(`final: "${heard}"`);
   rec = null;
@@ -217,8 +208,8 @@ $("speak").onclick = () => {
 };
 
 $("copy").onclick = () => {
-  const md = ["| mode | expected | heard | WER | first interim ms | final after release ms |", "| --- | --- | --- | --- | --- | --- |",
-    ...results.map((r) => `| ${r.mode} | ${r.expected} | ${r.heard} | ${r.wer} | ${r.firstInterim} | ${r.finalAfterRelease} |`)].join("\n");
+  const md = ["| mode | expected | heard | WER | normalized WER | first interim ms | final after release ms |", "| --- | --- | --- | --- | --- | --- | --- |",
+    ...results.map((r) => `| ${r.mode} | ${r.expected} | ${r.heard} | ${r.wer} | ${r.normWer} | ${r.firstInterim} | ${r.finalAfterRelease} |`)].join("\n");
   navigator.clipboard.writeText(`${md}\n\nEnvironment:\n${env.join("\n")}\n\nLog:\n${$("log").value}`);
   log("copied");
 };

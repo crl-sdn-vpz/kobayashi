@@ -13,7 +13,7 @@ interviewer. Every round ends PASS or REJECTED with evidence.
 
 Three parts:
 
-1. **Skill** (`skill/`) — markdown that makes the model the interviewer: conduct, round
+1. **Skill** (`skills/kobayashi/`) — markdown that makes the model the interviewer: conduct, round
    playbooks, rubrics, research and feedback formats.
 2. **Local MCP server** (`server/`) — owns sessions, timers, the event log and storage.
    Speaks MCP over stdio to the host and HTTP + WebSocket to the UI.
@@ -46,7 +46,8 @@ TypeScript everywhere, one repository, pnpm workspaces.
 kobayashi/
   KICKOFF.md            this file
   CLAUDE.md             working rules for Claude Code (create in M0)
-  skill/
+  .claude-plugin/       plugin.json: the repo root is the Claude Code plugin (docs/spikes/03)
+  skills/kobayashi/
     SKILL.md            entry point: intake, rules of the simulator, when to call each tool
     interviewer.md      persona and conduct
     rounds/             questionnaire.md, coding.md, whiteboard.md, behavioural.md, assessment.md
@@ -162,7 +163,7 @@ Spike first: microphone access inside the MCP App iframe; fall back to the local
 
 - One milestone at a time. At the end of each, stop, summarise what works, and wait.
 - Small commits with clear messages. Tests for the round engine and the store from M1.
-- The interviewer's behaviour lives in `skill/` markdown, never hard-coded in the server.
+- The interviewer's behaviour lives in `skills/kobayashi/` markdown, never hard-coded in the server.
 - Nothing leaves the machine except what the host model and the browser's speech service
   already send. No telemetry.
 - When a decision here turns out to be wrong, say so and propose the change; do not work
