@@ -1,4 +1,7 @@
 import {
+  RESOURCE_EXTENSIONS,
+  RESOURCE_MAX_BYTES,
+  RESOURCE_MAX_FILES,
   type AppState,
   type Briefing,
   briefingSchema,
@@ -21,6 +24,26 @@ interface BriefingProps {
   send: (message: ClientMessage) => void;
 }
 
+interface Upload {
+  name: string;
+  data: string;
+}
+
+/** A file name the server accepts: letters, digits and a few separators, starting with a letter. */
+const safeName = (name: string) =>
+  name
+    .replace(/[^A-Za-z0-9 ._()-]+/g, "-")
+    .replace(/^[^A-Za-z0-9]+/, "")
+    .slice(-100);
+
+async function toUpload(file: File): Promise<Upload> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return { name: safeName(file.name), data: btoa(binary) };
+}
+
 const lines = (text: string) =>
   text
     .split("\n")
@@ -35,6 +58,23 @@ export function BriefingView({ state, send }: BriefingProps) {
   const [known, setKnown] = useState("");
   const [links, setLinks] = useState<string[]>([]);
   const [pace, setPace] = useState<Pace>("relaxed");
+  const [uploads, setUploads] = useState<Upload[]>([]);
+  const [fileErrors, setFileErrors] = useState<string[]>([]);
+
+  const attach = async (files: FileList | null) => {
+    const problems: string[] = [];
+    const added: Upload[] = [];
+    for (const file of Array.from(files ?? [])) {
+      if (!RESOURCE_EXTENSIONS.some((ext) => file.name.toLowerCase().endsWith(ext)))
+        problems.push(s.fileType(file.name));
+      else if (file.size > RESOURCE_MAX_BYTES) problems.push(s.fileTooBig(file.name));
+      else added.push(await toUpload(file));
+    }
+    const next = [...uploads, ...added.filter((a) => !uploads.some((u) => u.name === a.name))];
+    if (next.length > RESOURCE_MAX_FILES) problems.push(s.tooManyFiles);
+    setUploads(next.slice(0, RESOURCE_MAX_FILES));
+    setFileErrors(problems);
+  };
   const [errors, setErrors] = useState<string[]>([]);
   // Starting over from a saved session: its id, plus the briefing fields the form does not show.
   const [copy, setCopy] = useState<{ from: SessionSummary; extra: Partial<Briefing> } | null>(null);
@@ -83,6 +123,7 @@ export function BriefingView({ state, send }: BriefingProps) {
       type: "briefing_submit",
       briefing: parsed.data,
       ...(copy ? { copiedFrom: copy.from.id } : {}),
+      ...(uploads.length ? { resources: uploads } : {}),
     });
   };
 
@@ -188,6 +229,49 @@ export function BriefingView({ state, send }: BriefingProps) {
                   {s.addLink}
                 </button>
               </div>
+            </div>
+            <div className="field small">
+              <span className="label">{s.resources}</span>
+              {uploads.map((u) => (
+                <div className="row" key={u.name}>
+                  <span style={{ flex: 1 }}>{u.name}</span>
+                  <button
+                    type="button"
+                    className="btn small"
+                    aria-label={s.removeFile(u.name)}
+                    onClick={() => setUploads(uploads.filter((x) => x.name !== u.name))}
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+              {uploads.length < RESOURCE_MAX_FILES && (
+                <div>
+                  <label className="btn">
+                    {s.attach}
+                    <input
+                      type="file"
+                      multiple
+                      accept={RESOURCE_EXTENSIONS.join(",")}
+                      style={{ display: "none" }}
+                      onChange={(e) => {
+                        attach(e.target.files);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                </div>
+              )}
+              {fileErrors.length > 0 && (
+                <ul className="errors" role="alert">
+                  {fileErrors.map((e) => (
+                    <li key={e}>{e}</li>
+                  ))}
+                </ul>
+              )}
+              <span className="muted" style={{ fontSize: 13 }}>
+                {s.resourcesNote}
+              </span>
             </div>
           </fieldset>
           <fieldset>

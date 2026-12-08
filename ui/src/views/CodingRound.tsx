@@ -142,6 +142,7 @@ export function CodingMain({
             </label>
           </span>
           <span>
+            {strings.integrity.pastesLive(active.integrity?.pastes ?? 0)} ·{" "}
             {coding.checkpoints === 0 ? s.noCheckpointYet(minutes) : s.sinceCheckpoint(minutes)}
           </span>
         </div>
@@ -157,10 +158,12 @@ export function CodingMain({
             syncTimer.current = setTimeout(() => sync(language, autocomplete), CODE_SYNC_MS);
           }}
           onSelect={setSelection}
+          onPaste={(paste) => send({ type: "paste", where: "code", ...paste })}
+          onBurst={(burst) => send({ type: "typing_burst", ...burst })}
         />
         <div className="code-footer">
           {ending ? (
-            <EndingCard />
+            <EndingCard active={active} send={send} />
           ) : pending ? (
             <>
               <span className="checkpoint-note" role="status">

@@ -77,6 +77,7 @@ packaging.
 | `round_start` | Start the timer and open the UI on the right view |
 | `say` | Send the interviewer's next line to the UI to show and speak |
 | `problem_set` | Coding rounds: change the problem beside the editor, e.g. part 2 (added in M3) |
+| `prep_save` | Tips and resources shown on the plan before a round, from the plan and earlier results (added in M5) |
 | `listen` | Wait for the next event and return it |
 | `artifact_get` | Read the current code (M3, numbered lines) or board (M4) on demand |
 | `round_end` | Stop the timer, save verdict and feedback |

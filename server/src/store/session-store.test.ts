@@ -194,4 +194,35 @@ describe("planSchema", () => {
     };
     assert.equal(planSchema.safeParse(dup).success, false);
   });
+
+  it("keeps study material, prep notes and earlier problems across copies", () => {
+    const original = store.create({
+      role: "Backend Engineer",
+      seniority: "senior",
+      topics: ["APIs"],
+    });
+    store.saveResource(original.id, "prep guide.pdf", Buffer.from("%PDF-1.4"));
+    store.savePlan(original.id, plan);
+    store.savePrep(original.id, 1, { tips: ["Clarify inputs first."], resources: [] });
+    assert.deepEqual(store.prep(original.id, 1)?.tips, ["Clarify inputs first."]);
+    assert.throws(
+      () => store.savePrep(original.id, 2, { tips: ["x"], resources: [] }),
+      /no planned round 2/,
+    );
+    store.appendEvent(original.id, 1, {
+      type: "problem_set",
+      elapsedMs: 0,
+      problem: { title: "Rate limiter" },
+    });
+    store.saveArtifact(original.id, 1, "artifact.py", "print(1)");
+    assert.equal(
+      readFileSync(join(store.roundDir(original.id, 1), "artifact.py"), "utf8"),
+      "print(1)",
+    );
+
+    const copy = store.practiceCopy(original.id, false);
+    assert.deepEqual(store.resources(copy.id), ["prep guide.pdf"]);
+    assert.deepEqual(store.previousProblems(copy.id, 1), ["Rate limiter"]);
+    assert.equal(store.prep(copy.id, 1), null);
+  });
 });

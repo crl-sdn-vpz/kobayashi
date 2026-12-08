@@ -375,4 +375,41 @@ describe("RoundRun", () => {
       ["round_started", "problem_set", "board_checkpoint", "ended_by_user", "final_board"],
     );
   });
+
+  it("reports integrity with the next listen result and logs it, without waking the model", async () => {
+    const { clock, run, events } = codingSetup();
+    run.focus(true);
+    await clock.advance(1000);
+    run.focus(false); // a second away: not reported
+    run.focus(true);
+    await clock.advance(12_000);
+    run.focus(false);
+    run.paste("code", 140, 5, 3);
+    run.typingBurst(60, 1500);
+    run.submitAnswer(typed("Here is my approach."));
+    const result = await run.listen(new AbortController().signal);
+    assert.equal(result.type, "answer");
+    assert.deepEqual(result.integrity, [
+      "left the page for 12 s",
+      "pasted 5 lines (140 characters) into the editor at line 3",
+      "typed 60 characters in 1.5 s",
+    ]);
+    run.submitAnswer(typed("Next."));
+    assert.equal((await run.listen(new AbortController().signal)).integrity, undefined);
+    assert.deepEqual(
+      events.filter((e) => ["focus_lost", "paste", "typing_burst"].includes(e.type)),
+      [
+        { type: "focus_lost", awayMs: 12_000 },
+        { type: "paste", where: "code", chars: 140, lines: 5, startLine: 3 },
+        { type: "typing_burst", chars: 60, ms: 1500 },
+      ],
+    );
+  });
+
+  it("gives the final code as the round's artifact file", () => {
+    const { run } = codingSetup();
+    run.updateCode("print(1)", "python", false);
+    assert.deepEqual(run.artifactFile(), { name: "artifact.py", content: "print(1)" });
+    assert.equal(setup().run.artifactFile(), null);
+  });
 });

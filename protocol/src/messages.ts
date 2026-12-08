@@ -9,6 +9,10 @@ import {
   briefingSchema,
   CODE_LANGUAGES,
   type CodeLanguage,
+  type IntegrityReport,
+  type Prep,
+  RESOURCE_MAX_FILES,
+  resourceUploadSchema,
   type LineRange,
   lineRangeSchema,
   type Problem,
@@ -27,6 +31,8 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
     briefing: briefingSchema,
     /** Set when the user started over from a saved session's briefing. */
     copiedFrom: sessionIdSchema.optional(),
+    /** Study material to keep in the session's resources/ folder. */
+    resources: z.array(resourceUploadSchema).max(RESOURCE_MAX_FILES).optional(),
   }),
   z.object({ type: z.literal("open_session"), sessionId: sessionIdSchema }),
   z.object({ type: z.literal("plan_accept"), sessionId: sessionIdSchema }),
@@ -85,6 +91,29 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
     autocomplete: z.boolean(),
   }),
   z.object({ type: z.literal("end_round") }),
+  /** Integrity: the page lost or regained focus during a round. */
+  z.object({ type: z.literal("focus"), away: z.boolean() }),
+  /** Integrity: something was pasted into the editor (from `startLine`) or onto the board. */
+  z.object({
+    type: z.literal("paste"),
+    where: z.enum(["code", "board"]),
+    chars: z.number().int().min(0),
+    lines: z.number().int().min(0),
+    startLine: z.number().int().min(1).optional(),
+  }),
+  /** Integrity: single-key typing far faster than hand typing. */
+  z.object({
+    type: z.literal("typing_burst"),
+    chars: z.number().int().min(1),
+    ms: z.number().int().min(0),
+  }),
+  /** Integrity: the candidate's statement about outside help, asked before the verdict. */
+  z.object({
+    type: z.literal("self_declare"),
+    sessionId: sessionIdSchema,
+    round: z.number().int().min(1),
+    noHelp: z.boolean(),
+  }),
   z.object({
     type: z.literal("practise_again"),
     sessionId: sessionIdSchema,
@@ -143,6 +172,7 @@ export interface SessionSummary extends Session {
 }
 
 export interface ActiveRoundState {
+  sessionId: string;
   round: number;
   type: RoundType;
   title: string;
@@ -159,6 +189,8 @@ export interface ActiveRoundState {
   coding: CodingState | null;
   /** Whiteboard rounds only. */
   board: BoardState | null;
+  /** So far in this round; the page shows pastes and asks for the self-declaration. */
+  integrity: IntegrityReport | null;
 }
 
 export interface CurrentSession {
@@ -170,7 +202,13 @@ export interface CurrentSession {
     round: number;
     state: "not_started" | "started" | "done";
     verdict: VerdictFile | null;
+    /** What to do before this round: written by Claude, null until it has. */
+    prep: Prep | null;
+    /** From the round's event log; null before it starts. */
+    integrity: IntegrityReport | null;
   }[];
+  /** File names of the study material in the session's resources/ folder. */
+  resources: string[];
   active: ActiveRoundState | null;
   /** The user asked to start this round and Claude is preparing it. */
   startingRound: number | null;

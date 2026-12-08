@@ -7,6 +7,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { clock, minutesTotal } from "../format.ts";
 import { PractiseAgain } from "../components/PractiseAgain.tsx";
+import { PrepAside } from "../components/PrepAside.tsx";
 import { strings } from "../strings.ts";
 
 const s = strings.plan;
@@ -179,6 +180,9 @@ export function PlanView({
           </div>
         )}
       </section>
+      {accepted && (
+        <PrepAside current={current} nextIndex={nextIndex} busy={busy} startWith={startWith} />
+      )}
       {!accepted && (
         <aside>
           <div className="card">

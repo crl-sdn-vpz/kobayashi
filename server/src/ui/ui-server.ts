@@ -4,7 +4,13 @@ import { readFile, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname, join, normalize, resolve, sep } from "node:path";
-import { type ClientMessage, clientMessageSchema, type ServerMessage } from "@kobayashi/protocol";
+import {
+  type ClientMessage,
+  clientMessageSchema,
+  RESOURCE_MAX_BYTES,
+  RESOURCE_MAX_FILES,
+  type ServerMessage,
+} from "@kobayashi/protocol";
 import { type WebSocket, WebSocketServer } from "ws";
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -17,6 +23,12 @@ const CONTENT_TYPES: Record<string, string> = {
   ".png": "image/png",
   ".ico": "image/x-icon",
 };
+
+/**
+ * Largest message the page may send: a whiteboard update carries a PNG of up to 4 MB, and the
+ * briefing up to RESOURCE_MAX_FILES uploads of RESOURCE_MAX_BYTES, as base64.
+ */
+const WS_MAX_PAYLOAD = Math.ceil((RESOURCE_MAX_FILES * RESOURCE_MAX_BYTES * 4) / 3) + 1024 * 1024;
 
 export interface UiServerOptions {
   /** The built UI (ui/dist). */
@@ -84,7 +96,7 @@ export class UiServer {
         `the simulator page is not built: ${this.#opts.staticDir} has no index.html (run just build)`,
       );
     }
-    const wss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
+    const wss = new WebSocketServer({ noServer: true, maxPayload: WS_MAX_PAYLOAD });
     const server = createServer((req, res) => {
       this.#serveFile(req, res).catch((error: unknown) => {
         process.stderr.write(`kobayashi: ui request failed: ${String(error)}\n`);

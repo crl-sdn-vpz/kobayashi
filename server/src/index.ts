@@ -12,6 +12,7 @@ import { registerPlanSave } from "./tools/plan-save.ts";
 import { registerResearchSave } from "./tools/research-save.ts";
 import { registerRoundEnd } from "./tools/round-end.ts";
 import { registerArtifactGet } from "./tools/artifact-get.ts";
+import { registerPrepSave } from "./tools/prep-save.ts";
 import { registerProblemSet } from "./tools/problem-set.ts";
 import { registerRoundStart } from "./tools/round-start.ts";
 import { registerSay } from "./tools/say.ts";
@@ -79,6 +80,7 @@ serveStdio(() => {
     registerPlanSave,
     registerRoundStart,
     registerProblemSet,
+    registerPrepSave,
     registerArtifactGet,
     registerSay,
     registerListen,

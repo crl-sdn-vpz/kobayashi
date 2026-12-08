@@ -1,5 +1,6 @@
 import type { CodeLanguage, LineRange } from "@kobayashi/protocol";
 import { useEffect, useRef, useState } from "react";
+import { BurstDetector } from "../integrity.ts";
 import { strings } from "../strings.ts";
 
 type Monaco = typeof import("./monaco.ts");
@@ -17,6 +18,10 @@ interface CodeEditorProps {
   onChange: (code: string) => void;
   /** The selected lines, or null when nothing is selected. */
   onSelect: (range: LineRange | null) => void;
+  /** Integrity: text pasted into the editor, from `startLine`. */
+  onPaste: (paste: { chars: number; lines: number; startLine: number }) => void;
+  /** Integrity: single-key typing far above hand speed. */
+  onBurst: (burst: { chars: number; ms: number }) => void;
 }
 
 export function CodeEditor({
@@ -27,12 +32,14 @@ export function CodeEditor({
   highlight,
   onChange,
   onSelect,
+  onPaste,
+  onBurst,
 }: CodeEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const [loaded, setLoaded] = useState<{ api: Monaco; editor: Editor } | null>(null);
   const [failed, setFailed] = useState(false);
-  const callbacks = useRef({ onChange, onSelect });
-  callbacks.current = { onChange, onSelect };
+  const callbacks = useRef({ onChange, onSelect, onPaste, onBurst });
+  callbacks.current = { onChange, onSelect, onPaste, onBurst };
   const initial = useRef({ initialCode, language, readOnly });
 
   useEffect(() => {
@@ -62,7 +69,29 @@ export function CodeEditor({
           contextmenu: false,
           padding: { top: 16, bottom: 16 },
         });
-        editor.onDidChangeModelContent(() => callbacks.current.onChange(editor?.getValue() ?? ""));
+        const bursts = new BurstDetector();
+        editor.onDidChangeModelContent(({ changes }) => {
+          callbacks.current.onChange(editor?.getValue() ?? "");
+          for (const change of changes) {
+            // A keystroke inserts one character over nothing; pastes and completions insert more.
+            if (change.text.length !== 1 || change.rangeLength !== 0) continue;
+            const burst = bursts.typed(change.text, performance.now());
+            if (burst) callbacks.current.onBurst(burst);
+          }
+        });
+        editor.onDidPaste(({ range }) => {
+          const pasted = editor?.getModel()?.getValueInRange(range) ?? "";
+          if (pasted.length === 0) return;
+          callbacks.current.onPaste({
+            chars: pasted.length,
+            // Text ending in a newline stops at column 1 of the next line: that line is not pasted.
+            lines:
+              range.endLineNumber -
+              range.startLineNumber +
+              (range.endColumn === 1 && range.endLineNumber > range.startLineNumber ? 0 : 1),
+            startLine: range.startLineNumber,
+          });
+        });
         editor.onDidChangeCursorSelection(({ selection }) =>
           callbacks.current.onSelect(
             selection.isEmpty()

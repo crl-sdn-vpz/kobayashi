@@ -43,6 +43,26 @@ export function RoundView({ active, modelState, receivedAt, speaker, send }: Rou
         : { type: "answer", ...answer, ...(delay !== null ? { startDelayMs: delay } : {}) },
   });
 
+  // Integrity: leaving the page (another tab or window) is reported, never blocked.
+  useEffect(() => {
+    if (ending) return;
+    let away = false;
+    const check = () => {
+      const now = document.hidden || !document.hasFocus();
+      if (now === away) return;
+      away = now;
+      send({ type: "focus", away });
+    };
+    window.addEventListener("blur", check);
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.removeEventListener("blur", check);
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [ending, send]);
+
   // The clock stops when the round is ending: the server froze it, or the candidate just pressed End.
   const remaining = active.ending
     ? active.remainingMs
@@ -143,6 +163,7 @@ export function RoundView({ active, modelState, receivedAt, speaker, send }: Rou
           presence={presence}
           ending={ending}
           speaker={speaker}
+          send={send}
         />
       )}
     </>
@@ -155,12 +176,14 @@ function VoiceMain({
   presence,
   ending,
   speaker,
+  send,
 }: {
   active: ActiveRoundState;
   voice: Voice;
   presence: string;
   ending: boolean;
   speaker: Speaker;
+  send: (message: ClientMessage) => void;
 }) {
   const { mode, speaking, talking, interim, sendAt, micError, windowLeft, now } = voice;
   const lastQuestion = [...active.transcript].reverse().find((t) => t.speaker === "interviewer");
@@ -176,7 +199,7 @@ function VoiceMain({
         </h1>
         {!ending && <p className="muted">{s.nextHint}</p>}
         {ending ? (
-          <EndingCard />
+          <EndingCard active={active} send={send} />
         ) : (
           <div className="stack" style={{ alignItems: "center", gap: 14 }}>
             <MicButton voice={voice} />
@@ -230,12 +253,56 @@ export function Presence({ speaking, small }: { speaking: boolean; small?: boole
   );
 }
 
-export function EndingCard() {
+/** While Claude writes the verdict: the one integrity question, asked before the verdict. */
+export function EndingCard({
+  active,
+  send,
+}: {
+  active: ActiveRoundState;
+  send: (message: ClientMessage) => void;
+}) {
   return (
-    <p className="ending-card" role="status">
-      <span className="spinner" aria-hidden="true" />
-      {s.endingCard}
-    </p>
+    <div className="ending-card">
+      <p role="status">
+        <span className="spinner" aria-hidden="true" />
+        {s.endingCard}
+      </p>
+      <SelfDeclaration
+        sessionId={active.sessionId}
+        round={active.round}
+        declared={active.integrity?.selfDeclared ?? null}
+        send={send}
+      />
+    </div>
+  );
+}
+
+/** "No outside help": the candidate's own statement. Reported, never checked. */
+export function SelfDeclaration({
+  sessionId,
+  round,
+  declared,
+  send,
+}: {
+  sessionId: string;
+  round: number;
+  declared: boolean | null;
+  send: (message: ClientMessage) => void;
+}) {
+  // Shown at once; the server's copy catches up with the next state.
+  const [checked, setChecked] = useState(declared === true);
+  return (
+    <label className="self-declare">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => {
+          setChecked(e.target.checked);
+          send({ type: "self_declare", sessionId, round, noHelp: e.target.checked });
+        }}
+      />
+      {strings.integrity.declare}
+    </label>
   );
 }
 

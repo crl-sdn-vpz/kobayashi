@@ -27,7 +27,8 @@ WHAT WOULD HAVE CHANGED THE OUTCOME
 For a PASS: what would make it a strong pass.>
 
 NOTES
-<Nudges you gave, signals you failed to probe (your miss, say so), time management.>
+<Nudges you gave, signals you failed to probe (your miss, say so), time management. The integrity
+report as facts, without judgement: it never changes the verdict.>
 
 PRACTICE
 1. <Concrete exercise, e.g. "Explain write-through vs write-back for a shopping cart, out loud, in 3

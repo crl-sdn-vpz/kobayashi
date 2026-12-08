@@ -8,6 +8,7 @@ import type {
   Problem,
   SayKind,
 } from "@kobayashi/protocol";
+import { FOCUS_LOSS_MIN_MS } from "@kobayashi/protocol";
 import { describeBoard, regionLabels } from "./board.ts";
 import type { Clock } from "./clock.ts";
 import { lineDiff } from "./line-diff.ts";
@@ -51,7 +52,11 @@ export type RoundEventInput =
       region: string[] | null;
       scene: BoardElement[];
     } & Answer)
-  | { type: "final_board"; board: string; scene: BoardElement[] };
+  | { type: "final_board"; board: string; scene: BoardElement[] }
+  | { type: "focus_lost"; awayMs: number }
+  | { type: "paste"; where: "code" | "board"; chars: number; lines: number; startLine?: number }
+  | { type: "typing_burst"; chars: number; ms: number }
+  | { type: "self_declared"; noHelp: boolean };
 
 /** Whiteboard rounds: what the model gets with a checkpoint, a nudge or a quiet report. */
 export interface BoardView {
@@ -90,8 +95,14 @@ export interface FinalCode {
   autocomplete: boolean;
 }
 
-/** What `listen` returns to the model during a round. */
-export type RoundListenResult =
+/**
+ * What `listen` returns to the model during a round. `integrity` lists what the page noticed since
+ * the last listen (left the page, pasted, burst typing): for the interviewer to react to in
+ * character if it wants; it never decides anything.
+ */
+export type RoundListenResult = RoundListenEvent & { integrity?: string[] };
+
+type RoundListenEvent =
   | ({ type: "answer"; remainingSeconds: number } & Answer)
   | {
       type: "ended_by_user";
@@ -186,6 +197,10 @@ export class RoundRun {
   #endDelivered = false;
   #finalLogged = false;
   readonly #work: Workspace | null;
+  /** When the page lost focus, if it has not come back yet. */
+  #awayAt: number | null = null;
+  /** Integrity notes not yet handed to the model. */
+  #integrity: string[] = [];
 
   constructor(opts: RoundRunOptions, roundType: string, minutes: number) {
     this.#opts = opts;
@@ -430,6 +445,68 @@ export class RoundRun {
    * aborts.
    */
   async listen(signal: AbortSignal): Promise<RoundListenResult> {
+    const result = await this.#listen(signal);
+    if (this.#integrity.length === 0) return result;
+    const integrity = this.#integrity;
+    this.#integrity = [];
+    return { ...result, integrity };
+  }
+
+  /** Integrity: the page lost focus (away) or got it back. Short absences are not reported. */
+  focus(away: boolean): void {
+    if (this.isEnding()) return;
+    const now = this.#opts.clock.now();
+    if (away) {
+      this.#awayAt ??= now;
+      return;
+    }
+    if (this.#awayAt === null) return;
+    const awayMs = Math.round(now - this.#awayAt);
+    this.#awayAt = null;
+    if (awayMs < FOCUS_LOSS_MIN_MS) return;
+    this.#log({ type: "focus_lost", awayMs });
+    this.#integrity.push(`left the page for ${Math.round(awayMs / 1000)} s`);
+  }
+
+  /** Integrity: something was pasted into the editor or onto the board. */
+  paste(where: "code" | "board", chars: number, lines: number, startLine?: number): void {
+    if (this.isEnding()) return;
+    this.#log({ type: "paste", where, chars, lines, ...(startLine ? { startLine } : {}) });
+    this.#integrity.push(
+      where === "code"
+        ? `pasted ${lines} line${lines === 1 ? "" : "s"} (${chars} characters) into the editor${startLine ? ` at line ${startLine}` : ""}`
+        : `pasted ${chars} characters onto the board`,
+    );
+  }
+
+  /** Integrity: single-key typing far above hand speed. */
+  typingBurst(chars: number, ms: number): void {
+    if (this.isEnding()) return;
+    this.#log({ type: "typing_burst", chars, ms });
+    this.#integrity.push(`typed ${chars} characters in ${(ms / 1000).toFixed(1)} s`);
+  }
+
+  /** Integrity: the candidate's statement, asked while the verdict is being written. */
+  selfDeclare(noHelp: boolean): void {
+    this.#log({ type: "self_declared", noHelp });
+  }
+
+  /** The final code or board, for rounds/<n>/artifact.*; null for rounds without one. */
+  artifactFile(): { name: string; content: string } | null {
+    const c = this.#work;
+    if (!c) return null;
+    if (c.kind === "code") return { name: `artifact.${EXTENSIONS[c.language]}`, content: c.code };
+    const scene = {
+      type: "excalidraw",
+      version: 2,
+      source: "kobayashi",
+      elements: c.scene,
+      appState: { viewBackgroundColor: "#EDEADC" },
+    };
+    return { name: "artifact.excalidraw", content: `${JSON.stringify(scene, null, 2)}\n` };
+  }
+
+  async #listen(signal: AbortSignal): Promise<RoundListenEvent> {
     // Once the candidate has ended the round, every listen says so at once: nothing else is coming.
     if (this.#endDelivered)
       return { type: "ended_by_user", remainingSeconds: this.remainingSeconds(), ...this.#final() };
@@ -601,3 +678,19 @@ function numbered(lines: string[], first: number): string {
 }
 
 const liveCount = (scene: BoardElement[]) => scene.filter((e) => !e.isDeleted).length;
+
+/** File extensions for rounds/<n>/artifact.* */
+const EXTENSIONS: Record<CodeLanguage, string> = {
+  python: "py",
+  typescript: "ts",
+  javascript: "js",
+  java: "java",
+  go: "go",
+  cpp: "cpp",
+  csharp: "cs",
+  rust: "rs",
+  kotlin: "kt",
+  swift: "swift",
+  ruby: "rb",
+  php: "php",
+};

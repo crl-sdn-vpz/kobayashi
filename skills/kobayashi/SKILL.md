@@ -42,9 +42,9 @@ call `listen` again. React to what it returns:
 
 | `listen` returns | Do |
 | --- | --- |
-| `briefing_submitted` | `session_load` it. If a company is named and `researchCopied` is false, research it (`research.md`) and `research_save`; when true, the session started over from an earlier one and its research is already loaded, so do not search again. Then plan (below) and `plan_save` as `proposed`. |
+| `briefing_submitted` | `session_load` it. Read every file in `studyMaterial` (the user's uploads): plan with it, and draw prep tips from it. If a company is named and `researchCopied` is false, research it (`research.md`) and `research_save`; when true, the session started over from an earlier one and its research is already loaded, so do not search again. Then plan (below) and `plan_save` as `proposed`. |
 | `plan_change_requested` | Revise the plan as asked (keep what they did not mention) and `plan_save` as `proposed` again. |
-| `plan_accepted` | Nothing to do: the user starts rounds from the page. |
+| `plan_accepted` | `prep_save` round 1 (see Prep below). The user starts rounds from the page. |
 | `session_opened` | `session_load` it. No plan yet: plan it. A round started without a verdict was interrupted: offer, in the chat, to decide it from the log with `round_end`, or let them restart it from the page. |
 | `round_start_requested` | Read `interviewer.md` and `rounds/<type>.md`, call `round_start`, then `say` the opening line. The session may be a practice copy the page made (same plan, no planning needed): `round_start` has what you need. |
 | `session_ended` | The user ended the session in the page. One chat line: "Kobayashi session ended. Say "continue Kobayashi" to pick it up again." Then stop: no more tool calls, and do not call `listen`. |
@@ -76,11 +76,28 @@ for the role and seniority. For `plan_save`:
   `whiteboard`. Keep
   other rounds if the real loop has them; the page marks them "not available yet".
 
+## Prep
+
+`prep_save` writes what the plan shows before a round: `tips` (up to 5 concrete things to do in
+this round, e.g. "State the brute-force answer first, then improve it"), `resources` and, from
+round 2 on, a `note` that links earlier results to this round ("Round 1 was rejected for going
+silent while stuck: narrate every decision"). Draw tips from the round's signals, the research,
+the study material and earlier verdicts. Resources: name the user's uploads and links, and
+sources from the research with their URLs; never invent a URL. Save it for round 1 on
+`plan_accepted`, and for the next round after each `round_end`.
+
 ## A round (voice)
 
 If `round_start` returns `previousQuestions`, the user is practising with the same questions: ask
-those main questions word for word, in the same order. Follow-ups react to the new answers, as
-always. An empty list means the earlier session never ran this round: choose new questions.
+those main questions word for word, in the same order (and reuse `previousProblem`, if given).
+Follow-ups react to the new answers, as always. An empty list means the earlier session never ran
+this round: choose new questions. If it returns `avoid`, the user is retrying with a new problem:
+choose questions and a problem unlike those listed.
+
+Any `listen` result can carry `integrity`: what the page noticed since the last one (left the
+page, pasted code, typed far faster than a hand types). It is reported, never enforced, and never
+counts in the verdict. You may react in character once, as a real interviewer would ("Walk me
+through the block you just pasted, line by line"), or let it be. Never accuse.
 
 After `round_start` and the opening `say`, loop:
 - `say` with `kind`: `question` for a new main question, `follow_up` when probing the last
@@ -109,7 +126,9 @@ After `round_start` and the opening `say`, loop:
 `round_end` decides the verdict as `rubrics.md` describes, with `summary`, each signal's
 `strongAnswer` and `practiceAdvice` as `feedback.md` describes; the page shows the debrief. If the server refuses the verdict, fix exactly
 what it lists (usually a quote that is not verbatim) and call it again. Then one line in the chat
-("Round 1: REJECTED. The debrief is in the simulator.") and `listen`.
+("Round 1: REJECTED. The debrief is in the simulator."), `prep_save` the next round if there is
+one, and `listen`. `round_end` returns the round's `integrity` report: the page shows it; mention
+anything notable in the debrief NOTES in text mode, without weighing it.
 A round with a verdict is final. Practising it again is the user's choice in the page: never offer
 or suggest it.
 

@@ -281,3 +281,80 @@ export const storedEventSchema = z
   })
   .loose();
 export type StoredEvent = z.infer<typeof storedEventSchema>;
+
+/**
+ * Integrity (KICKOFF): reported, never enforced, and never changes a verdict. Counted from the
+ * latest attempt at a round in its event log.
+ */
+export interface IntegrityReport {
+  /** Times the candidate left the page for longer than FOCUS_LOSS_MIN_MS. */
+  focusLosses: number;
+  awayMs: number;
+  /** Pastes into the editor or onto the board. */
+  pastes: number;
+  pastedChars: number;
+  /** Stretches of single-key typing far above hand speed. */
+  typingBursts: number;
+  /** Answers that started after a long silence and ran long and fluent. */
+  silentThenFluent: number;
+  /** The candidate's own statement: true = no outside help; null = not answered. */
+  selfDeclared: boolean | null;
+}
+
+/** Leaving the page for less than this (a dialog, a stray click) is not reported. */
+export const FOCUS_LOSS_MIN_MS = 2000;
+/** Single-key typing faster than this many characters a second, sustained, is a burst. */
+export const BURST_CHARS = 40;
+export const BURST_WINDOW_MS = 2000;
+/** An answer counts as "silent, then fluent" past both of these. */
+export const SILENT_START_MS = 30_000;
+export const FLUENT_SPEAKING_MS = 45_000;
+
+/** rounds/<n>/prep.json: what the candidate sees before a round (the plan view's aside). */
+export const prepSchema = z.object({
+  note: z
+    .string()
+    .min(1)
+    .max(600)
+    .optional()
+    .describe("One or two sentences linking earlier results to this round; omit before round 1"),
+  tips: z
+    .array(z.string().min(1).max(300))
+    .min(1)
+    .max(5)
+    .describe("Concrete things to do in this round, e.g. 'State the brute-force answer first'"),
+  resources: z
+    .array(
+      z.object({
+        title: z.string().min(1).max(200),
+        url: z
+          .url({ protocol: /^https?$/ })
+          .optional()
+          .describe("Only from the research or the briefing's links; omit for an uploaded file"),
+        detail: z.string().min(1).max(120).optional().describe("e.g. '20 min read'"),
+      }),
+    )
+    .max(6)
+    .default([]),
+});
+export type Prep = z.infer<typeof prepSchema>;
+
+/** Study material uploaded with the briefing, kept in the session's resources/ folder. */
+export const RESOURCE_EXTENSIONS = [".pdf", ".md", ".txt"] as const;
+export const RESOURCE_MAX_BYTES = 10 * 1024 * 1024;
+export const RESOURCE_MAX_FILES = 3;
+export const resourceNameSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9 ._()-]{0,99}$/, "use letters, digits, spaces, . _ - ( )")
+  .refine((name) => RESOURCE_EXTENSIONS.some((ext) => name.toLowerCase().endsWith(ext)), {
+    message: `only ${RESOURCE_EXTENSIONS.join(", ")} files`,
+  })
+  .refine((name) => name !== "links.md", { message: "links.md is reserved" });
+export const resourceUploadSchema = z.object({
+  name: resourceNameSchema,
+  /** The file, base64. */
+  data: z
+    .string()
+    .max(Math.ceil((RESOURCE_MAX_BYTES * 4) / 3) + 4)
+    .regex(/^[A-Za-z0-9+/]*={0,2}$/),
+});

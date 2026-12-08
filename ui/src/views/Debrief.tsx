@@ -1,6 +1,6 @@
 import { type ClientMessage, type CurrentSession, RUNNABLE_ROUND_TYPES } from "@kobayashi/protocol";
 import { clock, seconds } from "../format.ts";
-import { PractiseAgain } from "../components/PractiseAgain.tsx";
+import { IntegrityCard } from "../components/IntegrityCard.tsx";
 import { strings } from "../strings.ts";
 import { StartingBanner } from "./Plan.tsx";
 
@@ -15,8 +15,9 @@ interface DebriefProps {
   micFor: number | null;
 }
 
-export function DebriefView({ current, round, onBack, startWith, micFor }: DebriefProps) {
+export function DebriefView({ current, round, send, onBack, startWith, micFor }: DebriefProps) {
   const verdict = current.rounds[round - 1]?.verdict;
+  const integrity = current.rounds[round - 1]?.integrity ?? null;
   if (!verdict) return null;
   const pass = verdict.verdict === "PASS";
   const [used, planned] = s.used(
@@ -90,13 +91,21 @@ export function DebriefView({ current, round, onBack, startWith, micFor }: Debri
       </section>
       <aside>
         <div className="card">
-          <span className="label">{s.practise}</span>
+          <span className="label">{next ? s.practiseBefore(nextIndex + 1) : s.practise}</span>
           <ol className="advice">
             {verdict.practiceAdvice.map((item) => (
               <li key={item}>{item}</li>
             ))}
           </ol>
         </div>
+        {integrity && (
+          <IntegrityCard
+            report={integrity}
+            sessionId={current.session.id}
+            round={round}
+            send={send}
+          />
+        )}
         <StartingBanner micFor={micFor} starting={current.startingRound} />
         {next && !busy && (
           <button
@@ -114,19 +123,38 @@ export function DebriefView({ current, round, onBack, startWith, micFor }: Debri
           </button>
         )}
         {!busy && (
-          <PractiseAgain
-            label={strings.practise.round}
-            onPick={(questions) =>
-              startWith(round, {
-                type: "practise_again",
-                sessionId: current.session.id,
-                questions,
-                round,
-              })
-            }
-          />
+          <div className="stack" style={{ gap: 6 }}>
+            <button
+              type="button"
+              className="btn"
+              onClick={() =>
+                startWith(round, {
+                  type: "practise_again",
+                  sessionId: current.session.id,
+                  questions: "new",
+                  round,
+                })
+              }
+            >
+              {s.retryNew}
+            </button>
+            <button
+              type="button"
+              className="link-button"
+              onClick={() =>
+                startWith(round, {
+                  type: "practise_again",
+                  sessionId: current.session.id,
+                  questions: "same",
+                  round,
+                })
+              }
+            >
+              {s.retrySame}
+            </button>
+          </div>
         )}
-        <button type="button" className="btn" onClick={onBack}>
+        <button type="button" className="link-button" onClick={onBack}>
           {s.back}
         </button>
       </aside>
