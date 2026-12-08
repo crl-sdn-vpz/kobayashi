@@ -50,7 +50,10 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("code_update"),
     code: z.string().max(200_000),
     language: z.enum(CODE_LANGUAGES),
+    autocomplete: z.boolean(),
   }),
+  /** The candidate pressed or released the talk key (coding rounds time the quiet from it). */
+  z.object({ type: z.literal("talk"), talking: z.boolean() }),
   /** Coding rounds: the candidate explains a piece of code (or all of it, with no selection). */
   z.object({
     type: z.literal("checkpoint"),
@@ -60,6 +63,7 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
     code: z.string().max(200_000),
     language: z.enum(CODE_LANGUAGES),
     selection: lineRangeSchema.nullable(),
+    autocomplete: z.boolean(),
   }),
   z.object({ type: z.literal("end_round") }),
   z.object({
@@ -95,6 +99,10 @@ export interface CodingState {
   /** Time since the last checkpoint (or the start) when this state was sent. */
   sinceCheckpointMs: number;
   nudgeAfterMs: number;
+  /** Time since anyone spoke when this state was sent; 0 while the candidate talks. */
+  quietMs: number;
+  quietAfterMs: number;
+  autocomplete: boolean;
 }
 
 export interface SessionSummary extends Session {

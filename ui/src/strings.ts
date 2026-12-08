@@ -161,6 +161,12 @@ export const strings = {
     explainNow: (r: { startLine: number; endLine: number } | null) =>
       `Checkpoint on ${r ? (r.startLine === r.endLine ? `line ${r.startLine}` : `lines ${r.startLine}–${r.endLine}`) : "the whole file"}: hold Ctrl+Space and explain it.`,
     sendSilently: "Send without explaining",
+    autocomplete: "Autocomplete",
+    autocompleteHelp:
+      "Suggestions while you type: full for TypeScript and JavaScript, built-ins and common methods for Python, words in the file for other languages. Many interviews don't allow it; the interviewer is told when it's on and doesn't count it against you.",
+    quietSoon: (min: number, s: number) =>
+      `Quiet for ${min} min. Think aloud: the interviewer will ask what you're doing in ${s}s.`,
+    quietNow: "The interviewer is about to check in. Talk them through what you're doing.",
     cancel: "Cancel",
     now: "INTERVIEWER · NOW",
     hold: "Hold Ctrl+Space to talk (Space outside the editor)",
@@ -188,7 +194,6 @@ export const strings = {
     nextHint: "The next question appears only after you answer this one.",
     hold: "Hold Space to answer",
     window: (s: number) => `Start answering · ${s}s`,
-    missed: "No answer started in time",
     startedAfter: (s: string) => `started after ${s}`,
     holdButton: "Hold to answer",
     talking: "Listening… release Space when you finish this part",

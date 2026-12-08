@@ -38,6 +38,14 @@ export type CodeLanguage = (typeof CODE_LANGUAGES)[number];
 /** Coding rounds: the interviewer asks for a checkpoint after this long without one. */
 export const NUDGE_AFTER_MS = 10 * 60_000;
 
+/**
+ * Coding rounds: the interviewer reacts after this long with nobody speaking (typing does not
+ * count). Real interviewers expect candidates to think aloud.
+ */
+export const QUIET_AFTER_MS: Record<Pace, number> = { relaxed: 4 * 60_000, realistic: 2 * 60_000 };
+/** The page warns the candidate this long before the interviewer reacts to the quiet. */
+export const QUIET_WARNING_MS = 60_000;
+
 export const problemSchema = z.object({
   title: z.string().min(1).max(200),
   statement: z.string().min(1).max(4000).describe("The task as the interviewer would state it"),

@@ -1,4 +1,9 @@
-import { NUDGE_AFTER_MS, problemSchema, sessionIdSchema } from "@kobayashi/protocol";
+import {
+  NUDGE_AFTER_MS,
+  problemSchema,
+  QUIET_AFTER_MS,
+  sessionIdSchema,
+} from "@kobayashi/protocol";
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import { RoundRun } from "../engine/round-run.ts";
@@ -41,6 +46,7 @@ export function registerRoundStart(server: McpServer, deps: ToolDeps): void {
         if (planned.type === "coding" && mode === "text")
           throw new KobayashiError("coding rounds need the simulator page's editor (voice mode)");
         rounds.ensureIdle();
+        const pace = store.briefing(sessionId)?.pace ?? "relaxed";
         const pageInfo = mode === "voice" ? await ensurePage(page) : null;
         const run = new RoundRun(
           {
@@ -48,7 +54,13 @@ export function registerRoundStart(server: McpServer, deps: ToolDeps): void {
             durationMs: planned.minutes * 60_000,
             log: (event, elapsedMs) => store.appendEvent(sessionId, round, { ...event, elapsedMs }),
             ...(planned.type === "coding" && problem
-              ? { coding: { problem, nudgeAfterMs: NUDGE_AFTER_MS } }
+              ? {
+                  coding: {
+                    problem,
+                    nudgeAfterMs: NUDGE_AFTER_MS,
+                    quietAfterMs: QUIET_AFTER_MS[pace],
+                  },
+                }
               : {}),
           },
           planned.type,
@@ -62,8 +74,13 @@ export function registerRoundStart(server: McpServer, deps: ToolDeps): void {
           ...planned,
           remainingSeconds: run.remainingSeconds(),
           mode,
-          pace: store.briefing(sessionId)?.pace ?? "relaxed",
-          ...(planned.type === "coding" ? { nudgeAfterMinutes: NUDGE_AFTER_MS / 60_000 } : {}),
+          pace,
+          ...(planned.type === "coding"
+            ? {
+                nudgeAfterMinutes: NUDGE_AFTER_MS / 60_000,
+                quietAfterMinutes: QUIET_AFTER_MS[pace] / 60_000,
+              }
+            : {}),
           ...(store.session(sessionId).repeatQuestions
             ? { previousQuestions: store.previousQuestions(sessionId, round) }
             : {}),

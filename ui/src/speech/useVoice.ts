@@ -50,6 +50,8 @@ export function useVoice({ active, speaker, send, ending, compose }: VoiceOption
   const [sendAt, setSendAt] = useState<number | null>(null);
   const [micError, setMicError] = useState<string | null>(null);
   const segments = useRef<Segment[]>([]);
+  // Whether the talk key is held, even if recognition failed to start: releasing always ends it.
+  const holding = useRef(false);
   const vocabulary = active.vocabulary.join("\n");
   const endingRef = useRef(ending);
   endingRef.current = ending;
@@ -129,22 +131,28 @@ export function useVoice({ active, speaker, send, ending, compose }: VoiceOption
     if (segments.current.length === 0 && delay !== null) startDelay.current = delay;
     setMicError(null);
     setSendAt(null);
+    holding.current = true;
     setTalking(true);
     ptt.start();
-  }, [ptt, speaker]);
+    // Coding rounds time the quiet: talking, however long, is not quiet.
+    if (active.type === "coding") send({ type: "talk", talking: true });
+  }, [ptt, speaker, active.type, send]);
 
   const stopTalking = useCallback(async () => {
-    if (!ptt?.active) return;
+    if (!holding.current) return;
+    holding.current = false;
     setTalking(false);
+    if (active.type === "coding") send({ type: "talk", talking: false });
+    if (!ptt?.active) return;
     const segment = await ptt.stop();
     if (segment) segments.current.push(segment);
     setSendAt(performance.now() + SEND_AFTER_MS);
-  }, [ptt]);
+  }, [ptt, active.type, send]);
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const field = inTextField(e.target);
-      if (e.code === "Space" && (e.ctrlKey || !field || ptt?.active)) {
+      if (e.code === "Space" && (e.ctrlKey || !field || holding.current)) {
         // Captured before the editor sees it: Ctrl+Space would open its suggestions.
         e.preventDefault();
         e.stopPropagation();
@@ -159,7 +167,7 @@ export function useVoice({ active, speaker, send, ending, compose }: VoiceOption
       }
     };
     const up = (e: KeyboardEvent) => {
-      if (e.code === "Space" && ptt?.active) {
+      if (e.code === "Space" && holding.current) {
         e.preventDefault();
         stopTalking();
       }
@@ -170,7 +178,7 @@ export function useVoice({ active, speaker, send, ending, compose }: VoiceOption
       window.removeEventListener("keydown", down, { capture: true });
       window.removeEventListener("keyup", up, { capture: true });
     };
-  }, [ptt, startTalking, stopTalking, sendNow, discard]);
+  }, [startTalking, stopTalking, sendNow, discard]);
 
   useEffect(() => {
     if (sendAt !== null && !talking && now >= sendAt) sendNow();

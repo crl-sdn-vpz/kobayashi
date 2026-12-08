@@ -10,6 +10,8 @@ interface CodeEditorProps {
   initialCode: string;
   language: CodeLanguage;
   readOnly: boolean;
+  /** Suggestions while typing, parameter hints and hovers; off as in most interview pads. */
+  autocomplete: boolean;
   /** Lines to highlight (the checkpoint being explained). */
   highlight: LineRange | null;
   onChange: (code: string) => void;
@@ -21,6 +23,7 @@ export function CodeEditor({
   initialCode,
   language,
   readOnly,
+  autocomplete,
   highlight,
   onChange,
   onSelect,
@@ -51,12 +54,7 @@ export function CodeEditor({
           minimap: { enabled: false },
           scrollBeyondLastLine: false,
           tabSize: 4,
-          // As in a real interview pad: highlighting only, no completions or hints.
-          quickSuggestions: false,
-          suggestOnTriggerCharacters: false,
-          wordBasedSuggestions: "off",
-          parameterHints: { enabled: false },
-          hover: { enabled: "off" },
+          ...assistOptions(false),
           inlineSuggest: { enabled: false },
           codeLens: false,
           occurrencesHighlight: "off",
@@ -103,6 +101,10 @@ export function CodeEditor({
   }, [loaded, readOnly]);
 
   useEffect(() => {
+    loaded?.editor.updateOptions(assistOptions(autocomplete));
+  }, [loaded, autocomplete]);
+
+  useEffect(() => {
     if (!loaded || !highlight) return;
     const decorations = loaded.editor.createDecorationsCollection([
       {
@@ -122,4 +124,15 @@ export function CodeEditor({
       )}
     </div>
   );
+}
+
+/** Editor options for autocomplete on or off. Other languages fall back to words in the file. */
+function assistOptions(on: boolean) {
+  return {
+    quickSuggestions: on,
+    suggestOnTriggerCharacters: on,
+    wordBasedSuggestions: on ? ("currentDocument" as const) : ("off" as const),
+    parameterHints: { enabled: on },
+    hover: { enabled: on ? ("on" as const) : ("off" as const) },
+  };
 }

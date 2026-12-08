@@ -1141,3 +1141,19 @@ span.btn.working-line {
   align-items: center;
   gap: 14px;
 }
+.assist-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 12px;
+  cursor: pointer;
+}
+.quiet-warning {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--highlight);
+  border-left: 3px solid var(--coral);
+  font-size: 13px;
+  animation: enter 0.2s ease-out;
+}

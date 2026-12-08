@@ -227,13 +227,14 @@ describe("App", () => {
         coding: {
           problem: { title: "Limiter", statement: "Limit.", requirements: [], language: "go" },
           nudgeAfterMs: 600_000,
+          quietAfterMs: 240_000,
         },
       },
       "coding",
       45,
     );
     rounds.start({ sessionId: id, round: 2, run });
-    app.handle({ type: "code_update", code: "package main", language: "go" });
+    app.handle({ type: "code_update", code: "package main", language: "go", autocomplete: false });
     assert.equal(app.state().current?.active?.coding?.code, "package main");
     app.handle({
       type: "checkpoint",
@@ -243,6 +244,7 @@ describe("App", () => {
       code: "package main\n",
       language: "go",
       selection: { startLine: 1, endLine: 1 },
+      autocomplete: false,
     });
     const active = app.state().current?.active;
     assert.equal(active?.coding?.checkpoints, 1);

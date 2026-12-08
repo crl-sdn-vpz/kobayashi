@@ -22,7 +22,7 @@ function setup(minutes = 10) {
   return { clock, run, events, types };
 }
 
-function codingSetup(minutes = 45) {
+function codingSetup(minutes = 45, quietAfterMs = 60 * MINUTE) {
   const clock = new FakeClock();
   const events: RoundEventInput[] = [];
   const run = new RoundRun(
@@ -39,6 +39,7 @@ function codingSetup(minutes = 45) {
           starterCode: "def allow(client, now):\n    pass",
         },
         nudgeAfterMs: 10 * MINUTE,
+        quietAfterMs,
       },
     },
     "coding",
@@ -180,7 +181,13 @@ describe("RoundRun", () => {
   it("sends a checkpoint with the selected lines and the diff since the last one", async () => {
     const { run, types } = codingSetup();
     const v1 = "def allow(client, now):\n    q = hits[client]\n    return True";
-    run.checkpoint(typed("I keep a queue per client."), v1, "python", { startLine: 2, endLine: 9 });
+    run.checkpoint(
+      typed("I keep a queue per client."),
+      v1,
+      "python",
+      { startLine: 2, endLine: 9 },
+      false,
+    );
     const first = await run.listen(new AbortController().signal);
     assert.equal(first.type, "checkpoint");
     assert.ok(first.type === "checkpoint");
@@ -195,8 +202,8 @@ describe("RoundRun", () => {
     );
     assert.equal(first.totalLines, 3);
 
-    run.updateCode(`${v1}\n# done`, "python");
-    run.checkpoint(typed("That's all."), `${v1}\n# done`, "python", null);
+    run.updateCode(`${v1}\n# done`, "python", false);
+    run.checkpoint(typed("That's all."), `${v1}\n# done`, "python", null, false);
     const second = await run.listen(new AbortController().signal);
     assert.ok(second.type === "checkpoint" && second.selection === null);
     assert.equal(
@@ -223,13 +230,13 @@ describe("RoundRun", () => {
 
     result = run.listen(signal);
     await clock.advance(5 * MINUTE);
-    run.checkpoint(typed("Here."), "x = 1", "python", null);
+    run.checkpoint(typed("Here."), "x = 1", "python", null, false);
     assert.equal((await result).type, "checkpoint");
 
     result = run.listen(signal);
     await clock.advance(9 * MINUTE);
     await settle();
-    run.updateCode("x = 2", "python");
+    run.updateCode("x = 2", "python", false);
     await clock.advance(MINUTE);
     const again = await result;
     assert.ok(
@@ -240,14 +247,48 @@ describe("RoundRun", () => {
 
   it("returns the final code once the candidate ends the round, and logs it once", async () => {
     const { run, types } = codingSetup();
-    run.updateCode("print('hi')", "python");
+    run.updateCode("print('hi')", "python", false);
     run.endByUser();
     const ended = await run.listen(new AbortController().signal);
     assert.ok(ended.type === "ended_by_user");
     assert.deepEqual(ended.finalCode?.code, "1| print('hi')");
     assert.equal((await run.listen(new AbortController().signal)).type, "ended_by_user");
-    run.updateCode("changed after the end", "python");
+    run.updateCode("changed after the end", "python", false);
     assert.equal(run.codingState()?.code, "print('hi')");
     assert.deepEqual(types().slice(2), ["ended_by_user", "final_code"]);
+  });
+
+  it("reports a quiet stretch with nobody speaking, even while the candidate types", async () => {
+    const { clock, run, types } = codingSetup(45, 2 * MINUTE);
+    const signal = new AbortController().signal;
+    run.say("Go ahead.", "question");
+    let result = run.listen(signal);
+    await clock.advance(MINUTE);
+    run.updateCode("x = 1", "python", false);
+    await clock.advance(MINUTE);
+    const quiet = await result;
+    assert.ok(quiet.type === "quiet" && quiet.quietMinutes === 2 && quiet.totalLines === 1);
+
+    // Holding the talk key is not quiet, however long it lasts; the clock restarts on release.
+    result = run.listen(signal);
+    await clock.advance(30_000);
+    run.setTalking(true);
+    await clock.advance(5 * MINUTE);
+    run.setTalking(false);
+    await clock.advance(MINUTE);
+    await settle();
+    run.submitAnswer(typed("I'm writing the loop."));
+    assert.equal((await result).type, "answer");
+    assert.deepEqual(types().slice(2), ["interviewer_said", "quiet", "answer"]);
+  });
+
+  it("reports autocomplete when the candidate turns it on, and with the code", async () => {
+    const { run, types } = codingSetup();
+    run.updateCode("x", "typescript", true);
+    run.checkpoint(typed("Done."), "x", "typescript", null, true);
+    const cp = await run.listen(new AbortController().signal);
+    assert.ok(cp.type === "checkpoint" && cp.autocomplete);
+    assert.equal(run.codingState()?.autocomplete, true);
+    assert.deepEqual(types().slice(2), ["autocomplete", "checkpoint"]);
   });
 });

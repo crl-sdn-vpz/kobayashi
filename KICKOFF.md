@@ -82,7 +82,9 @@ packaging.
 | `round_end` | Stop the timer, save verdict and feedback |
 
 `listen` returns one typed event: `answer` (transcript), `checkpoint` (transcript + code diff
-or board region), `nudge_due`, `no_start` (realistic pace), `time_up`, `ended_by_user`. A round
+or board region), `nudge_due`, `quiet` (coding: nobody spoke for 2 or 4 minutes, by pace;
+added after M3), `no_start` (realistic pace), `time_up`, `ended_by_user`. The coding editor's
+autocomplete is the candidate's choice, off by default, reported to the model and never penalised. A round
 is a loop of `say` then `listen`. The model never polls and never tracks time itself.
 Between rounds, `listen` also returns what the user does in the page: `briefing_submitted`,
 `session_opened`, `plan_accepted`, `plan_change_requested`, `round_start_requested`,

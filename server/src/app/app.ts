@@ -168,7 +168,14 @@ export class App {
       case "code_update": {
         const active = rounds.current();
         if (!active) throw new KobayashiError("no round is running");
-        active.run.updateCode(message.code, message.language);
+        active.run.updateCode(message.code, message.language, message.autocomplete);
+        return;
+      }
+      case "talk": {
+        const active = rounds.current();
+        if (!active) throw new KobayashiError("no round is running");
+        active.run.setTalking(message.talking);
+        if (active.run.codingState()) this.publish();
         return;
       }
       case "checkpoint": {
@@ -184,6 +191,7 @@ export class App {
           message.code,
           message.language,
           message.selection,
+          message.autocomplete,
         );
         this.publish();
         return;
@@ -332,6 +340,14 @@ function toTranscript(event: StoredEvent): TranscriptEntry[] {
           : {}),
       },
     ];
+  }
+  if (event.type === "quiet" && typeof event.quietMs === "number") {
+    const minutes = Math.round(event.quietMs / 60_000);
+    return [{ speaker: "note", text: `Quiet for ${minutes} min`, elapsedMs: event.elapsedMs }];
+  }
+  if (event.type === "autocomplete" && typeof event.on === "boolean") {
+    const text = event.on ? "Autocomplete turned on" : "Autocomplete turned off";
+    return [{ speaker: "note", text, elapsedMs: event.elapsedMs }];
   }
   if (event.type === "no_start" && typeof event.afterMs === "number") {
     return [{ speaker: "note", text: "No answer started in time", elapsedMs: event.elapsedMs }];
