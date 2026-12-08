@@ -3,9 +3,27 @@
 // spoken numbers (1357 / one three five seven, 429 / four twenty nine) and spoken symbols (= / equals).
 
 const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
-const TEENS = ["ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+const TEENS = [
+  "ten",
+  "eleven",
+  "twelve",
+  "thirteen",
+  "fourteen",
+  "fifteen",
+  "sixteen",
+  "seventeen",
+  "eighteen",
+  "nineteen",
+];
 const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
-const SYMBOLS = { "=": " equals ", "+": " plus ", "*": " times ", "/": " over ", "<": " less than ", ">": " greater than " };
+const SYMBOLS = {
+  "=": " equals ",
+  "+": " plus ",
+  "*": " times ",
+  "/": " over ",
+  "<": " less than ",
+  ">": " greater than ",
+};
 
 const rawWords = (text) =>
   text
@@ -31,7 +49,9 @@ function numberWords(words) {
     if (prev !== undefined && /^\d+$/.test(prev)) {
       // "twenty nine": add a unit to a round ten; otherwise keep concatenating digit groups.
       out[out.length - 1] =
-        prev.endsWith("0") && prev.length >= 2 && digits.length === 1 ? String(Number(prev) + Number(digits)) : prev + digits;
+        prev.endsWith("0") && prev.length >= 2 && digits.length === 1
+          ? String(Number(prev) + Number(digits))
+          : prev + digits;
     } else out.push(digits);
   }
   return out;
@@ -49,7 +69,11 @@ function editDistance(r, h) {
   for (let j = 1; j <= h.length; j++) d[0][j] = j;
   for (let i = 1; i <= r.length; i++)
     for (let j = 1; j <= h.length; j++)
-      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (r[i - 1] === h[j - 1] ? 0 : 1));
+      d[i][j] = Math.min(
+        d[i - 1][j] + 1,
+        d[i][j - 1] + 1,
+        d[i - 1][j - 1] + (r[i - 1] === h[j - 1] ? 0 : 1),
+      );
   return d[r.length][h.length];
 }
 
