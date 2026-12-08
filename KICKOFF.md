@@ -71,6 +71,7 @@ packaging.
 | Tool | Purpose |
 | --- | --- |
 | `session_create`, `session_list`, `session_load` | Create from a briefing, list, load or copy a session |
+| `ui_open` | Open the simulator page on a view (added in M2, see docs/adr/0001) |
 | `research_save` | Store findings about the company's process, with source links |
 | `plan_save` | Store accepted rounds and rubrics |
 | `round_start` | Start the timer and open the UI on the right view |
@@ -82,6 +83,9 @@ packaging.
 `listen` returns one typed event: `answer` (transcript), `checkpoint` (transcript + code diff
 or board region), `nudge_due`, `still_waiting`, `time_up`, `ended_by_user`. A round is a loop
 of `say` then `listen`. The model never polls and never tracks time itself.
+Between rounds, `listen` also returns what the user does in the page: `briefing_submitted`,
+`session_opened`, `plan_accepted`, `plan_change_requested`, `round_start_requested`
+(browser-driven flow, decided 2026-12-08, docs/adr/0001).
 
 ## Session files
 
