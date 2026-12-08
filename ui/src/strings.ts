@@ -1,3 +1,5 @@
+import type { RoundType } from "@kobayashi/protocol";
+
 const EXTENSIONS: Record<string, string> = {
   python: "py",
   typescript: "ts",
@@ -23,7 +25,23 @@ const ROUND_WORDS = ["", "one", "two", "three", "four", "five", "six", "seven", 
 
 export const strings = {
   brand: "KOBAYASHI",
-  nav: { briefing: "01 BRIEFING", plan: "02 PLAN", round: "03 ROUNDS", debrief: "04 DEBRIEF" },
+  header: {
+    home: "Kobayashi home",
+    where: "Where you are",
+    stubs: "stubs",
+    loop: "your loop",
+    verdict: (n: number) => `round ${n} · verdict`,
+    rounds: "Rounds",
+    actions: "Session actions",
+    short: {
+      questionnaire: "talk",
+      coding: "code",
+      whiteboard: "design",
+      behavioural: "chat",
+      assessment: "test",
+    } satisfies Record<RoundType, string>,
+  },
+  verdict: { PASS: "PASS", REJECTED: "NOT YET" } as const,
   connection: {
     starting: "Claude is starting · you can fill in the briefing",
     listening: "Claude idle · waiting for you · no tokens used",
@@ -72,7 +90,6 @@ export const strings = {
     rounds: (done: number, planned: number) =>
       planned === 0 ? "no plan yet" : `${done} of ${planned} rounds`,
     tries: (n: number) => `${n} tries, folded into one stub`,
-    stamp: { PASS: "PASS", REJECTED: "NOT YET" } as const,
     menu: (name: string) => `More actions for ${name}`,
     practiseSame: "practise again · same questions",
     practiseNew: "practise again · new questions",
@@ -135,7 +152,7 @@ export const strings = {
   plan: {
     session: (company: string | null, role: string) =>
       `SESSION · ${company ? `${company.toUpperCase()} · ` : ""}${role.toUpperCase()}`,
-    title: (n: number) => `Your loop: ${n} ${n === 1 ? "round" : "rounds"}.`,
+    title: (n: number) => `your loop: ${n} ${n === 1 ? "round" : "rounds"}.`,
     building: "Building your loop…",
     buildingLead:
       "Claude is reading your briefing and designing the rounds. Research on a named company can take a few minutes.",

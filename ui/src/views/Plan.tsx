@@ -5,6 +5,7 @@ import {
   RUNNABLE_ROUND_TYPES,
 } from "@kobayashi/protocol";
 import { useEffect, useRef, useState } from "react";
+import { Overprint } from "../components/Overprint.tsx";
 import { PractiseAgain } from "../components/PractiseAgain.tsx";
 import { PrepAside } from "../components/PrepAside.tsx";
 import { clock, minutesTotal } from "../format.ts";
@@ -57,8 +58,7 @@ export function PlanView({ current, modelState, send, onOpenDebrief, startWith }
   return (
     <main className="page">
       <section>
-        <span className="label primary">{label}</span>
-        <h1>{s.title(plan.rounds.length)}</h1>
+        <Overprint>{s.title(plan.rounds.length)}</Overprint>
         <StartingBanner starting={starting} />
         {plan.basis && <p className="lead">{plan.basis}</p>}
         <dl className="spec">
@@ -111,10 +111,11 @@ export function PlanView({ current, modelState, send, onOpenDebrief, startWith }
                     <div className="row round-actions">
                       <button
                         type="button"
-                        className={`badge ${state.verdict.verdict === "PASS" ? "pass" : "rejected"}`}
+                        className="stamp-button"
+                        data-verdict={state.verdict.verdict}
                         onClick={() => onOpenDebrief(n)}
                       >
-                        {state.verdict.verdict}
+                        {strings.verdict[state.verdict.verdict]}
                       </button>
                       {runnable && !busy && (
                         <PractiseAgain

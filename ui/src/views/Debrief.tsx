@@ -1,6 +1,7 @@
 import { type ClientMessage, type CurrentSession, RUNNABLE_ROUND_TYPES } from "@kobayashi/protocol";
 import { clock, seconds } from "../format.ts";
 import { IntegrityCard } from "../components/IntegrityCard.tsx";
+import { Kobi } from "../components/Kobi.tsx";
 import { strings } from "../strings.ts";
 import { StartingBanner } from "./Plan.tsx";
 
@@ -35,7 +36,12 @@ export function DebriefView({ current, round, send, onBack, startWith }: Debrief
     <main className="page">
       <section>
         <span className="label primary">{s.header(round, verdict.title)}</span>
-        <p className={pass ? "verdict pass" : "verdict rejected"}>{verdict.verdict}</p>
+        <div className="verdict-row">
+          <p className={pass ? "verdict pass" : "verdict rejected"}>
+            {strings.verdict[verdict.verdict]}
+          </p>
+          <Kobi mood={pass ? "happy" : "sad"} size={130} />
+        </div>
         <p className="lead">{verdict.summary}</p>
         <div className="stats">
           <div className="stat">

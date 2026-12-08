@@ -62,6 +62,18 @@ export function App() {
   }
 
   const current = state?.current ?? null;
+  // The round a debrief shows: the one asked for, else the last with a verdict (the server may ask
+  // for the debrief without naming one); a debrief without a verdict falls back to the plan.
+  const debriefShown =
+    debriefRound ?? current?.rounds.findLast((r) => r.verdict !== null)?.round ?? null;
+  const showDebrief =
+    view === "debrief" &&
+    debriefShown !== null &&
+    current?.rounds[debriefShown - 1]?.verdict != null;
+  const goHome = () => {
+    setView("briefing");
+    setBrief(null);
+  };
   let body = null;
   if (lobby && current && !current.active) {
     body = (
@@ -83,17 +95,17 @@ export function App() {
         send={send}
       />
     );
-  } else if (view === "debrief" && current && debriefRound !== null) {
+  } else if (showDebrief && current && debriefShown !== null) {
     body = (
       <DebriefView
         current={current}
-        round={debriefRound}
+        round={debriefShown}
         send={send}
         onBack={() => setView("plan")}
         startWith={startWith}
       />
     );
-  } else if ((view === "plan" || view === "round") && current) {
+  } else if (view !== "briefing" && current) {
     body = (
       <PlanView
         current={current}
@@ -114,6 +126,7 @@ export function App() {
         connected={connected}
         send={send}
         onBrief={(from) => {
+          setView("briefing");
           setBrief({ kind: "brief", from });
           window.scrollTo({ top: 0 });
         }}
@@ -128,14 +141,32 @@ export function App() {
 
   return (
     <div className="app">
-      {view !== "round" && !home && !lobby && (
+      {!(view === "round" && current?.active) && !home && !lobby && (
         <Header
           state={state}
           connected={connected}
-          view={view}
-          debriefRound={debriefRound}
-          onNavigate={setView}
           send={send}
+          onHome={goHome}
+          session={
+            view !== "briefing" && current
+              ? {
+                  current,
+                  where: showDebrief
+                    ? strings.header.verdict(debriefShown ?? 0)
+                    : strings.header.loop,
+                  round: showDebrief ? debriefShown : null,
+                  onPlan: () => setView("plan"),
+                  onDebrief: openDebrief,
+                  onStartOver: () => {
+                    setView("briefing");
+                    setBrief({
+                      kind: "brief",
+                      from: state?.sessions.find((x) => x.id === current.session.id) ?? null,
+                    });
+                  },
+                }
+              : null
+          }
         />
       )}
       {state?.modelState === "stopped" && (

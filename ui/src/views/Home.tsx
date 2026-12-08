@@ -232,7 +232,7 @@ function StubCard({
       </button>
       {verdict && (
         <span className="stamp" data-verdict={verdict}>
-          {s.stamp[verdict]}
+          {strings.verdict[verdict]}
         </span>
       )}
       <button
