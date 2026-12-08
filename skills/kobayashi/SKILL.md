@@ -19,6 +19,7 @@ Read the other files of this skill when their step comes, not all up front:
 - `research.md`: how to research a company's process.
 - `rubrics.md`: writing signals for a plan, and deciding a verdict.
 - `feedback.md`: the verdict's summary and practice advice.
+- `challenges.md`: writing a runnable coding problem for a round planned with a `stack`.
 
 ## Rules of the simulator
 
@@ -44,7 +45,7 @@ call `listen` again. React to what it returns:
 | --- | --- |
 | `briefing_submitted` | `session_load` it. Read every file in `studyMaterial` (the user's uploads): plan with it, and draw prep tips from it. If a company is named and `researchCopied` is false, research it (`research.md`) and `research_save`; when true, the session started over from an earlier one and its research is already loaded, so do not search again. Then plan (below) and `plan_save` as `proposed`. |
 | `plan_change_requested` | Revise the plan as asked (keep what they did not mention) and `plan_save` as `proposed` again. |
-| `plan_accepted` | `prep_save` round 1 (see Prep below). The user starts rounds from the page. |
+| `plan_accepted` | `prep_save` round 1 (see Prep below). Then, for every coding round with a `stack`, write its problem and `challenge_save` it (`challenges.md`), one round at a time. The user starts rounds from the page. |
 | `session_opened` | `session_load` it. No plan yet: plan it. A round started without a verdict was interrupted: offer, in the chat, to decide it from the log with `round_end`, or let them restart it from the page. |
 | `round_start_requested` | Read `interviewer.md` and `rounds/<type>.md`, call `round_start`, then `say` the opening line. The session may be a practice copy the page made (same plan, no planning needed): `round_start` has what you need. |
 | `session_ended` | The user ended the session in the page. One chat line: "Kobayashi session ended. Say "continue Kobayashi" to pick it up again." Then stop: no more tool calls, and do not call `listen`. |
@@ -72,6 +73,11 @@ for the role and seniority. For `plan_save`:
 - Each round: type, title, minutes, focus, signals as `rubrics.md` describes, and `vocabulary`:
   10–30 technical terms the candidate is likely to say (names of tools, patterns, algorithms).
   The page uses them to help speech recognition.
+- Coding rounds get a `stack` when their code should run and be tested (`challenges.md`):
+  `react` for frontend UI work, `typescript` for logic in TypeScript or JavaScript (functions,
+  classes, data structures), `express` for Node backend work (HTTP APIs), `python` for Python
+  backend work (FastAPI). Other coding rounds (other languages, for now) have no `stack` and
+  work by reading and tracing.
 - Only round types with a playbook in `rounds/` can be run now: `questionnaire`, `coding` and
   `whiteboard`. Keep
   other rounds if the real loop has them; the page marks them "not available yet".
@@ -110,8 +116,10 @@ After `round_start` and the opening `say`, loop:
   Hesitation is never a signal by itself; if it was a pattern, mention it in the debrief.
 - Answers carry `startDelayMs`, how long after the question the candidate began. Do not comment
   on it during the round.
-- Coding rounds (`rounds/coding.md`): `round_start` needs `problem`, and `listen` also returns
-  `checkpoint` (the candidate's explanation, the selected lines and the diff since the last one)
+- Coding rounds (`rounds/coding.md`): `round_start` needs `problem`, except when the round
+  has a saved runnable problem: then leave it out, and the result carries the problem with
+  `challenge.solution`, the reference solution, for you only (never show or hint it). `listen`
+  also returns `checkpoint` (the candidate's explanation, the selected lines and the diff since the last one)
   `nudge_due` (10 minutes without a checkpoint: ask for one) and `quiet` (nobody spoke for a
   while: get them thinking aloud). `problem_set` changes the
   requirements mid-round. `time_up` and `ended_by_user` carry `finalCode` for the final review.

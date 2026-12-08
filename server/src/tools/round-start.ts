@@ -1,5 +1,7 @@
 import {
+  type Challenge,
   NUDGE_AFTER_MS,
+  type Problem,
   problemSchema,
   QUIET_AFTER_MS,
   sessionIdSchema,
@@ -12,13 +14,13 @@ import type { SessionStore } from "../store/session-store.ts";
 import { ensurePage, respond, roundNumberSchema, type ToolDeps } from "./context.ts";
 
 export function registerRoundStart(server: McpServer, deps: ToolDeps): void {
-  const { store, rounds, app, page, clock } = deps;
+  const { store, rounds, app, page, clock, challenges } = deps;
   server.registerTool(
     "round_start",
     {
       title: "Start round",
       description:
-        "Start a planned round: the server starts its timer, shows the round in the simulator page (voice mode) and logs everything from here. Coding and whiteboard rounds need `problem`: the page shows it beside the editor or above the board. With `previousQuestions` (and `previousProblem`), ask the same again; with `avoid`, choose different ones. Then loop say -> listen until time_up, ended_by_user or the round is complete, and finish with round_end.",
+        "Start a planned round: the server starts its timer, shows the round in the simulator page (voice mode) and logs everything from here. Coding and whiteboard rounds need `problem`: the page shows it beside the editor or above the board. A coding round with a saved runnable problem (challenge_save) uses that one: leave `problem` out; the result carries it and its reference solution, for you only. With `previousQuestions` (and `previousProblem`), ask the same again; with `avoid`, choose different ones. Then loop say -> listen until time_up, ended_by_user or the round is complete, and finish with round_end.",
       inputSchema: z.object({
         sessionId: sessionIdSchema,
         round: roundNumberSchema,
@@ -29,11 +31,11 @@ export function registerRoundStart(server: McpServer, deps: ToolDeps): void {
         problem: problemSchema
           .optional()
           .describe(
-            "Coding and whiteboard rounds only (required there): the problem the candidate works on",
+            "Coding and whiteboard rounds only (required there, except a coding round with a problem saved by challenge_save): the problem the candidate works on",
           ),
       }),
     },
-    ({ sessionId, round, mode, problem }) =>
+    ({ sessionId, round, mode, problem: given }) =>
       respond(async () => {
         const plan = store.plan(sessionId);
         const planned = plan?.rounds[round - 1];
@@ -45,6 +47,8 @@ export function registerRoundStart(server: McpServer, deps: ToolDeps): void {
           throw new KobayashiError(`round ${round} already has a verdict`);
         }
         const work = planned.type === "coding" || planned.type === "whiteboard";
+        const challenge = planned.stack ? store.challenge(sessionId, round) : null;
+        const problem = challenge ? challengeProblem(challenge) : given;
         if (work && !problem)
           throw new KobayashiError(
             `${planned.type} rounds need \`problem\`: what the candidate works on`,
@@ -69,6 +73,15 @@ export function registerRoundStart(server: McpServer, deps: ToolDeps): void {
                     problem,
                     nudgeAfterMs: NUDGE_AFTER_MS,
                     quietAfterMs: QUIET_AFTER_MS[pace],
+                    ...(challenge
+                      ? {
+                          project: {
+                            stack: challenge.stack,
+                            files: challenges.startingFiles(challenge),
+                            visibleTests: challenge.visibleTests,
+                          },
+                        }
+                      : {}),
                   },
                 }
               : {}),
@@ -91,11 +104,27 @@ export function registerRoundStart(server: McpServer, deps: ToolDeps): void {
                 quietAfterMinutes: QUIET_AFTER_MS[pace] / 60_000,
               }
             : {}),
+          ...(challenge
+            ? {
+                problem,
+                challenge: { requirements: challenge.requirements, solution: challenge.solution },
+              }
+            : {}),
           ...earlierAttempts(store, sessionId, round),
           page: pageInfo,
         };
       }),
   );
+}
+
+/** The saved runnable problem as the page shows it beside the project. */
+function challengeProblem(challenge: Challenge): Problem {
+  return {
+    title: challenge.title,
+    statement: challenge.statement,
+    requirements: challenge.requirements.map((r, i) => `R${i + 1}: ${r}`),
+    language: "typescript",
+  };
 }
 
 /**

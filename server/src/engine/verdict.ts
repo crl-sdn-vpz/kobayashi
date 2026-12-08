@@ -3,6 +3,16 @@ import type { PlannedRound, StoredEvent, VerdictInput } from "@kobayashi/protoco
 const normalize = (text: string) =>
   text.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim();
 
+/** The files' contents of a runnable round's project, as logged. */
+function projectTexts(files: unknown): string[] {
+  if (!Array.isArray(files)) return [];
+  return files.flatMap((f) =>
+    f && typeof f === "object" && typeof (f as { content?: unknown }).content === "string"
+      ? [(f as { content: string }).content]
+      : [],
+  );
+}
+
 /** A quote may skip words with "..." or "…"; every fragment must appear, in order, in one answer. */
 function quoteAppearsIn(quote: string, answer: string): boolean {
   const fragments = normalize(quote)
@@ -40,6 +50,7 @@ export function checkVerdict(
       if (e.type === "answer" || e.type === "checkpoint" || e.type === "board_checkpoint") {
         return [said, work].filter((x): x is string => x !== null);
       }
+      if (e.type === "final_project") return projectTexts(e.files);
       return (e.type === "final_code" || e.type === "final_board") && work !== null ? [work] : [];
     })
     .map((text) => normalize(text));

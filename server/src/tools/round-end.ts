@@ -54,6 +54,8 @@ export function registerRoundEnd(server: McpServer, { store, rounds, app }: Tool
         });
         const artifact = active?.run.artifactFile();
         if (artifact) store.saveArtifact(sessionId, round, artifact.name, artifact.content);
+        const project = active?.run.projectFiles();
+        if (project) store.saveWorkspace(sessionId, round, project);
         if (active) {
           active.run.end(input.verdict, input.endedBy);
           rounds.clear();

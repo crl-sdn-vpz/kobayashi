@@ -40,6 +40,8 @@ describe("integrityReport", () => {
       pastedChars: 120,
       typingBursts: 1,
       silentThenFluent: 1,
+      testRuns: 0,
+      codeRuns: 0,
       selfDeclared: true,
     });
   });

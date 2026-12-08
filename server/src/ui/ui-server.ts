@@ -30,6 +30,16 @@ const CONTENT_TYPES: Record<string, string> = {
  */
 const WS_MAX_PAYLOAD = Math.ceil((RESOURCE_MAX_FILES * RESOURCE_MAX_BYTES * 4) / 3) + 1024 * 1024;
 
+/** Built previews kept for the page; older ones are dropped. */
+const PREVIEWS_KEPT = 3;
+
+/**
+ * A preview is the candidate's own app: a sandboxed, opaque origin (no access to the simulator or
+ * its socket), inline script and styles only, and no network at all; framed by the simulator only.
+ */
+const PREVIEW_CSP =
+  "sandbox allow-scripts allow-forms allow-modals; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; frame-ancestors 'self'";
+
 export interface UiServerOptions {
   /** The built UI (ui/dist). */
   staticDir: string;
@@ -51,6 +61,7 @@ export class UiServer {
   readonly #opts: UiServerOptions;
   readonly #token: string;
   readonly #sockets = new Set<WebSocket>();
+  readonly #previews = new Map<string, string>();
   #server: Server | null = null;
   #starting: Promise<void> | null = null;
   #port = 0;
@@ -69,6 +80,15 @@ export class UiServer {
     this.#starting ??= this.#start();
     await this.#starting;
     return `http://localhost:${this.#port}/?t=${this.#token}`;
+  }
+
+  /** Serves a built preview at an unguessable path, which it returns. */
+  hostPreview(html: string): string {
+    const id = randomBytes(16).toString("hex");
+    this.#previews.set(id, html);
+    for (const old of [...this.#previews.keys()].slice(0, -PREVIEWS_KEPT))
+      this.#previews.delete(old);
+    return `/preview/${id}`;
   }
 
   broadcast(message: ServerMessage): void {
@@ -179,6 +199,22 @@ export class UiServer {
     }
     const root = resolve(this.#opts.staticDir);
     const pathname = decodeURIComponent(new URL(req.url ?? "/", "http://localhost").pathname);
+    if (pathname.startsWith("/preview/")) {
+      const html = this.#previews.get(pathname.slice("/preview/".length));
+      if (html === undefined) {
+        res.writeHead(404).end();
+        return;
+      }
+      res.writeHead(200, {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "content-security-policy": PREVIEW_CSP,
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer",
+      });
+      res.end(req.method === "HEAD" ? undefined : html);
+      return;
+    }
     let file = resolve(root, normalize(`.${pathname}`));
     if (file !== root && !file.startsWith(root + sep)) {
       res.writeHead(404).end();

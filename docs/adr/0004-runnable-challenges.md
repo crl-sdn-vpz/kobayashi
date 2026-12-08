@@ -85,26 +85,31 @@ not hold, the fallback becomes a larger hand-written library.
 
 | Stack | Runs where | Tests |
 | --- | --- | --- |
-| `typescript` / `javascript` (logic, classes, types) | Browser worker; TypeScript transpiled in the page | Small `describe`/`it`/`expect` harness in the worker |
-| `react` (TypeScript, Vite-style project; React only) | Browser: bundled in the page, rendered in a sandboxed preview frame; `fetch` to the mock API answered inside the frame | Testing Library in the preview frame |
-| `node` (TypeScript, Express) | Local Node process (Node 24 runs `.ts` directly) | `node --test`, calling the candidate's server over HTTP on a free local port |
-| `python` (FastAPI) | Local Python process from a Kobayashi-managed environment | `pytest` with FastAPI's test client |
+| `typescript` (logic, classes, types; JavaScript is valid TypeScript) | Local Node process; Run executes `src/main.ts` and shows its output | `node:test` and `node:assert` |
+| `react` (TypeScript, Vite-style project; React only) | Preview: bundled by the kit, served to a sandboxed frame with no network; `fetch` answered by the mock API inside the frame | Testing Library on jsdom in a local Node process |
+| `express` (TypeScript, Express 5) | Local Node process; Run executes `src/main.ts`, which starts the app and sends requests | `node:test`, calling the app over HTTP on a free local port; `startMock` for upstream services |
+| `python` (FastAPI) | Local Python process from the kit's environment (`kits/python/.venv`); Run executes `src/main.py`, which calls the app with the test client | `pytest` with FastAPI's test client; each test builds a fresh app with `create_app()` |
 
-Python needs a one-time setup (an environment with pinned packages, which downloads them once);
-it is the second step of the milestone and is skipped, with the round marked "needs Python
-setup", until the user agrees to it.
+Python needs a one-time setup: `just setup` (and `just install`) runs `uv sync --locked` in
+`kits/python`, which downloads the pinned packages once. Where it never ran, `plan_save` refuses
+a `python` round and tells Claude to plan it without a `stack`.
 
 ### Running safely enough on the user's own machine
 
 The code is the candidate's own or comes from Claude or the built-in examples, and runs on their
 own machine, but it still runs with limits:
 
-- Browser stacks run in a worker or a sandboxed frame (no same-origin access to the page).
+- The React preview runs in a sandboxed frame: opaque origin, no network, no access to the page.
+- Tests and scripts of every Node-based stack run through one shared runner (`kits/shared/`).
 - Local processes run in the round's workspace with a stripped environment (no tokens, no
   `ANTHROPIC_*`), a time limit, an output limit, and the whole process tree killed afterwards.
 - Node processes also run under Node's permission model (`--permission`, file reads limited
   to the workspace and the kit, writes to the workspace, no child processes). Node 24 has no
   network permission, so outbound network is not blocked; v2 containers fix that.
+- Python has no equivalent: its processes run on a copy of the project with an empty
+  environment, a time limit and the process group killed, but can read and write files the user
+  can, and start processes (user's decision, 2026-12-08). A sandbox such as bubblewrap could
+  close this on Linux; it is another dependency, left for later.
 - Dependencies come from prepared kits installed with Kobayashi (React, Testing Library,
   Express, FastAPI and so on, at pinned versions), never from `npm install` or `pip install`
   during a round.
@@ -123,6 +128,10 @@ own machine, but it still runs with limits:
   when research shows it). When it is not, the round works as today.
 - The integrity report counts runs and test runs, as facts.
 
+Changed during M6 (2026-12-08): tests of every stack run in a local Node process, not in the
+browser, so the server can check a problem with no page open and grading runs the same way as
+the candidate's own test runs.
+
 ## Consequences
 
 - KICKOFF.md: the "Code execution" decision changes; a new milestone M6 "Runnable challenges"
@@ -131,7 +140,8 @@ own machine, but it still runs with limits:
 - M7 (Claude Desktop) must also ship the kits and work out where local processes run.
 - New dependencies, each asked for when its step comes, with a licence check: a TypeScript
   transpiler and bundler for the browser (esbuild-wasm), Testing Library, an `expect`
-  implementation, Express in the Node kit, and FastAPI, uvicorn and pytest in the Python kit.
+  implementation, Express in the Node kit, and FastAPI, httpx and pytest in the Python kit (the test client
+  needs no server, so no uvicorn).
 - Writing the bases and four to eight good examples is the content work; problems themselves
   cost Claude one write per coding round (and per retry), at planning time.
 - Install size grows with the kits; measure it in the milestone.

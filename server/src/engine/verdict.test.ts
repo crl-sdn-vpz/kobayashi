@@ -107,8 +107,20 @@ describe("checkVerdict", () => {
         type: "final_code",
         code: "if len(q) >= self.limit:\n    return False",
       },
+      {
+        seq: 3,
+        t,
+        elapsedMs: 10,
+        type: "final_project",
+        files: [{ path: "src/App.tsx", content: "const controller = new AbortController();" }],
+      },
     ];
-    for (const quote of ["drop old timestamps", "q.popleft()", "return False"]) {
+    for (const quote of [
+      "drop old timestamps",
+      "q.popleft()",
+      "return False",
+      "new AbortController()",
+    ]) {
       const base = verdict();
       const v = {
         ...base,

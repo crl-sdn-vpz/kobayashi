@@ -180,7 +180,7 @@ checkpoints carry every changed file's diff; run and test summaries on the next 
 result; hidden tests at the end; plans say whether running code is allowed.
 Steps, each ending in a working state: (1) React base, `challenge_save` and its checks, proved
 with problems Claude writes (the main risk); (2) multi-file editor, preview frame and mock API;
-(3) TypeScript/JavaScript in a browser worker; (4) Express as limited local Node processes;
+(3) TypeScript/JavaScript logic (Node, with a scratch file to run); (4) Express as limited local Node processes;
 (5) Python (FastAPI) after a one-time setup the user agrees to. Examples per stack as each one
 lands. Ask for each new dependency when its step comes.
 

@@ -7,8 +7,16 @@ type Monaco = typeof import("./monaco.ts");
 type Editor = ReturnType<Monaco["monaco"]["editor"]["create"]>;
 
 interface CodeEditorProps {
-  /** Only read on mount: afterwards the editor owns its text. */
+  /**
+   * Only read when the editor (or, with `path`, that file) first opens: afterwards the editor
+   * owns its text.
+   */
   initialCode: string;
+  /**
+   * Runnable rounds: the open file of a project. Each path keeps its own text, undo history and
+   * scroll position while the candidate switches files.
+   */
+  path?: string;
   language: CodeLanguage;
   readOnly: boolean;
   /** Suggestions while typing, parameter hints and hovers; off as in most interview pads. */
@@ -26,6 +34,7 @@ interface CodeEditorProps {
 
 export function CodeEditor({
   initialCode,
+  path,
   language,
   readOnly,
   autocomplete,
@@ -40,7 +49,9 @@ export function CodeEditor({
   const [failed, setFailed] = useState(false);
   const callbacks = useRef({ onChange, onSelect, onPaste, onBurst });
   callbacks.current = { onChange, onSelect, onPaste, onBurst };
-  const initial = useRef({ initialCode, language, readOnly });
+  const initial = useRef({ initialCode, language, readOnly, path });
+  const latestCode = useRef(initialCode);
+  latestCode.current = initialCode;
 
   useEffect(() => {
     let editor: Editor | null = null;
@@ -50,7 +61,10 @@ export function CodeEditor({
         if (cancelled || !host.current) return;
         const { monaco, THEME } = api;
         editor = monaco.editor.create(host.current, {
-          value: initial.current.initialCode,
+          // With a path, the file's own model is set below.
+          ...(initial.current.path === undefined
+            ? { value: initial.current.initialCode }
+            : { model: null }),
           language: initial.current.language,
           readOnly: initial.current.readOnly,
           theme: THEME,
@@ -116,9 +130,38 @@ export function CodeEditor({
     );
     return () => {
       cancelled = true;
+      const models = editor ? openModels.get(editor) : undefined;
       editor?.dispose();
+      for (const model of models?.values() ?? []) model.model.dispose();
     };
   }, []);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new file opens in the language of the moment; the effect below follows later changes
+  useEffect(() => {
+    if (!loaded || path === undefined) return;
+    const { api, editor } = loaded;
+    let models = openModels.get(editor);
+    if (!models) {
+      models = new Map();
+      openModels.set(editor, models);
+    }
+    let entry = models.get(path);
+    if (!entry) {
+      const uri = api.monaco.Uri.parse(`file:///${path}`);
+      const model =
+        api.monaco.editor.getModel(uri) ??
+        api.monaco.editor.createModel(latestCode.current, language, uri);
+      entry = { model, view: null };
+      models.set(path, entry);
+    }
+    editor.setModel(entry.model);
+    if (entry.view) editor.restoreViewState(entry.view);
+    editor.focus();
+    const current = entry;
+    return () => {
+      current.view = editor.saveViewState();
+    };
+  }, [loaded, path]);
 
   useEffect(() => {
     const model = loaded?.editor.getModel();
@@ -154,6 +197,12 @@ export function CodeEditor({
     </div>
   );
 }
+
+type Model = ReturnType<Monaco["monaco"]["editor"]["createModel"]>;
+type ViewState = ReturnType<Editor["saveViewState"]>;
+
+/** Each project editor's open files: their models and where the candidate left off. */
+const openModels = new WeakMap<Editor, Map<string, { model: Model; view: ViewState }>>();
 
 /** Editor options for autocomplete on or off. Other languages fall back to words in the file. */
 function assistOptions(on: boolean) {

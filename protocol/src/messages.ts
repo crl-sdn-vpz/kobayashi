@@ -9,7 +9,11 @@ import {
   briefingSchema,
   CODE_LANGUAGES,
   type CodeLanguage,
+  type ChallengeStack,
   type IntegrityReport,
+  type ProjectFile,
+  projectFilesSchema,
+  sourcePathSchema,
   type Prep,
   RESOURCE_MAX_FILES,
   resourceUploadSchema,
@@ -89,7 +93,23 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
     language: z.enum(CODE_LANGUAGES),
     selection: lineRangeSchema.nullable(),
     autocomplete: z.boolean(),
+    /** Runnable rounds: the file `code` is, and the whole project as it stands. */
+    file: sourcePathSchema.optional(),
+    files: projectFilesSchema.optional(),
   }),
+  /** Runnable coding rounds: the project's files, sent shortly after the candidate stops typing. */
+  z.object({
+    type: z.literal("project_update"),
+    files: projectFilesSchema,
+    active: sourcePathSchema,
+    autocomplete: z.boolean(),
+  }),
+  /** Runnable coding rounds: run the visible tests on the project as last sent. */
+  z.object({ type: z.literal("run_tests") }),
+  /** Runnable coding rounds: build the live preview from the project as last sent. */
+  z.object({ type: z.literal("preview_request") }),
+  /** Runnable coding rounds without a UI: run src/main.ts from the project as last sent. */
+  z.object({ type: z.literal("run_script") }),
   z.object({ type: z.literal("end_round") }),
   /** Integrity: the page lost or regained focus during a round. */
   z.object({ type: z.literal("focus"), away: z.boolean() }),
@@ -151,6 +171,51 @@ export interface BoardState {
   quietAfterMs: number;
 }
 
+/** A test run as the page shows it (and, summed up, Claude). */
+export interface TestRunView {
+  /** False when the project did not build: see buildErrors. */
+  built: boolean;
+  buildErrors: { file?: string; line?: number; text: string }[];
+  tests: { name: string; passed: boolean; error?: string }[];
+  /** What the code and tests printed, cut short. */
+  output: string;
+  timedOut: boolean;
+}
+
+/** A run of src/main.ts: what it printed. */
+export interface ScriptRunView {
+  built: boolean;
+  buildErrors: { file?: string; line?: number; text: string }[];
+  output: string;
+  exitCode: number | null;
+  timedOut: boolean;
+}
+
+/** Runnable coding rounds: the candidate's project, its tests and its preview. */
+export interface ProjectState {
+  stack: ChallengeStack;
+  files: ProjectFile[];
+  /** The file open in the editor. */
+  active: string;
+  /** The tests the candidate can run, read-only. */
+  visibleTests: { name: string; content: string }[];
+  testing: boolean;
+  lastTests: TestRunView | null;
+  /** What Run does: the live preview (UI stacks) or a run of src/main.ts. */
+  runs: "preview" | "script";
+  /** The file Run executes in script stacks (src/main.ts, src/main.py). */
+  entry: string;
+  script: { running: boolean; result: ScriptRunView | null };
+  preview: {
+    building: boolean;
+    /** Same-origin path of the latest built preview; null before the first build. */
+    url: string | null;
+    errors: { file?: string; line?: number; text: string }[];
+    /** Grows with each build, so the page reloads the frame. */
+    seq: number;
+  };
+}
+
 export interface CodingState {
   problem: Problem | null;
   code: string;
@@ -163,6 +228,8 @@ export interface CodingState {
   quietMs: number;
   quietAfterMs: number;
   autocomplete: boolean;
+  /** Runnable coding rounds only: the project replaces the single file. */
+  project: ProjectState | null;
 }
 
 export interface SessionSummary extends Session {
@@ -204,6 +271,11 @@ export interface CurrentSession {
     verdict: VerdictFile | null;
     /** What to do before this round: written by Claude, null until it has. */
     prep: Prep | null;
+    /**
+     * Runnable coding rounds: Claude is writing the problem (preparing), it passed the server's
+     * checks (ready), or a built-in example replaced it (example). Null for other rounds.
+     */
+    challenge: "preparing" | "ready" | "example" | null;
     /** From the round's event log; null before it starts. */
     integrity: IntegrityReport | null;
   }[];

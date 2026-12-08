@@ -1,0 +1,12 @@
+{
+  "title": "Bookmarks API",
+  "statement": "Build the bookmarks API of a reading-list service with Express, keeping bookmarks in memory. A bookmark is { \"id\": number, \"url\": string, \"title\": string, \"tags\": string[] }; ids start at 1 and grow by one. Errors answer { \"error\": string }.",
+  "requirements": [
+    "POST /bookmarks with { url, title, tags? } creates a bookmark and answers 201 with it; tags default to [].",
+    "POST /bookmarks answers 400 with an error if url is missing or does not start with http:// or https://, or if title is missing or empty.",
+    "GET /bookmarks answers 200 with every bookmark, oldest first; with ?tag=x, only those tagged x.",
+    "GET /bookmarks/:id answers 200 with the bookmark, or 404 with an error if there is none.",
+    "DELETE /bookmarks/:id answers 204 and removes the bookmark, or 404 with an error if there is none."
+  ],
+  "stack": "express"
+}

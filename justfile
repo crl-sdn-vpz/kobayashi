@@ -4,9 +4,10 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 default:
     @just --list --unsorted
 
-# First-time setup
+# First-time setup: Node packages, and the Python kit's pinned packages (uv)
 setup:
     pnpm install
+    uv sync --project kits/python --locked
 
 # Everything that must pass before saying "done"
 check: fmt-check lint typecheck test build
@@ -16,7 +17,7 @@ run: build
     node bin/kobayashi.mjs
 
 # Install the `kobayashi` command (a link in ~/.local/bin to bin/kobayashi.mjs)
-install: build
+install: setup build
     mkdir -p ~/.local/bin
     ln -sf "{{justfile_directory()}}/bin/kobayashi.mjs" ~/.local/bin/kobayashi
     @case ":$PATH:" in *":$HOME/.local/bin:"*) echo "Installed: run kobayashi";; *) echo "Installed to ~/.local/bin/kobayashi; add ~/.local/bin to your PATH";; esac

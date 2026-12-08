@@ -2,6 +2,7 @@ packages:
   - protocol
   - server
   - ui
+  - kits/*
   - spikes/*
 
 # Supply-chain guard: only resolve versions published at least 7 days ago (minutes).

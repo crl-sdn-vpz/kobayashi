@@ -1,6 +1,7 @@
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import type { App } from "../app/app.ts";
+import type { Challenges } from "../challenge/challenges.ts";
 import type { ActiveRounds } from "../engine/active-rounds.ts";
 import type { Clock } from "../engine/clock.ts";
 import type { Inbox } from "../engine/inbox.ts";
@@ -21,6 +22,7 @@ export interface ToolDeps {
   app: App;
   page: Page;
   clock: Clock;
+  challenges: Challenges;
 }
 
 export const roundNumberSchema = z

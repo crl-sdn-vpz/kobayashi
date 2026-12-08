@@ -12,6 +12,7 @@ import { useVoice, type Voice } from "../speech/useVoice.ts";
 import { strings } from "../strings.ts";
 import { BoardMain } from "./BoardRound.tsx";
 import { CodingMain } from "./CodingRound.tsx";
+import { ProjectMain } from "./ProjectRound.tsx";
 
 const s = strings.round;
 
@@ -130,7 +131,21 @@ export function RoundView({ active, modelState, receivedAt, speaker, send }: Rou
           }}
         />
       </div>
-      {coding ? (
+      {coding?.project ? (
+        <ProjectMain
+          active={active}
+          coding={coding}
+          project={coding.project}
+          receivedAt={receivedAt}
+          voice={voice}
+          presence={presence}
+          ending={ending}
+          send={send}
+          setCompose={(fn) => {
+            compose.current = fn;
+          }}
+        />
+      ) : coding ? (
         <CodingMain
           active={active}
           coding={coding}

@@ -413,3 +413,146 @@ describe("RoundRun", () => {
     assert.equal(setup().run.artifactFile(), null);
   });
 });
+
+describe("RoundRun with a runnable project", () => {
+  function projectSetup() {
+    const clock = new FakeClock();
+    const events: RoundEventInput[] = [];
+    const run = new RoundRun(
+      {
+        clock,
+        durationMs: 45 * MINUTE,
+        log: (event) => events.push(event),
+        coding: {
+          problem: { title: "Users", statement: "List users.", requirements: ["R1: list"] },
+          nudgeAfterMs: 10 * MINUTE,
+          quietAfterMs: 60 * MINUTE,
+          project: {
+            stack: "react",
+            files: [
+              { path: "src/main.tsx", content: "render(<App />);" },
+              {
+                path: "src/App.tsx",
+                content: "export default function App() {\n  return null;\n}",
+              },
+            ],
+            visibleTests: [{ name: "app.test.tsx", content: 'test("R1: lists", () => {});' }],
+          },
+        },
+      },
+      "coding",
+      45,
+    );
+    return { run, events, types: () => events.map((e) => e.type) };
+  }
+
+  it("opens on App.tsx and shows the project to the page", () => {
+    const { run } = projectSetup();
+    const project = run.codingState()?.project;
+    assert.equal(project?.active, "src/App.tsx");
+    assert.deepEqual(
+      project?.files.map((f) => f.path),
+      ["src/main.tsx", "src/App.tsx"],
+    );
+    assert.equal(run.codingState()?.code, "export default function App() {\n  return null;\n}");
+    assert.equal(run.codingState()?.language, "typescript");
+  });
+
+  it("checkpoints a file with the diff of every changed file", async () => {
+    const { run, events } = projectSetup();
+    const app = "export default function App() {\n  return <ul />;\n}";
+    const files = [
+      { path: "src/main.tsx", content: "render(<App />);" },
+      { path: "src/App.tsx", content: app },
+      { path: "src/api.ts", content: "export const url = '/api';" },
+    ];
+    run.checkpoint(
+      typed("I render a list."),
+      app,
+      "typescript",
+      { startLine: 2, endLine: 2 },
+      false,
+      {
+        file: "src/App.tsx",
+        files,
+      },
+    );
+    const result = await run.listen(new AbortController().signal);
+    assert.equal(result.type, "checkpoint");
+    if (result.type !== "checkpoint" || !("files" in result))
+      throw new Error("not a code checkpoint");
+    assert.deepEqual(result.selection, {
+      file: "src/App.tsx",
+      startLine: 2,
+      endLine: 2,
+      code: "2|   return <ul />;",
+    });
+    assert.match(result.diffSinceCheckpoint, /^--- src\/App\.tsx\n@@/);
+    assert.match(
+      result.diffSinceCheckpoint,
+      /--- src\/api\.ts \(new file\)\n@@ -0,0 \+1,1 @@\n\+export const url/,
+    );
+    assert.deepEqual(result.files, [
+      { path: "src/api.ts", lines: 1 },
+      { path: "src/App.tsx", lines: 3 },
+      { path: "src/main.tsx", lines: 1 },
+    ]);
+    assert.equal(result.totalLines, 5);
+    const logged = events.find((e) => e.type === "checkpoint");
+    assert.ok(logged && "file" in logged && logged.file === "src/App.tsx");
+  });
+
+  it("hands test runs to the next listen and logs them; the end carries the project", async () => {
+    const { run, types } = projectSetup();
+    assert.equal(run.startTests(), true);
+    assert.equal(run.startTests(), false);
+    assert.equal(run.codingState()?.project?.testing, true);
+    run.finishTests({
+      built: true,
+      buildErrors: [],
+      tests: [
+        { name: "R1: lists", passed: true },
+        { name: "R2: loads", passed: false, error: "no Loading…" },
+      ],
+      output: "",
+      timedOut: false,
+    });
+    assert.equal(run.codingState()?.project?.lastTests?.tests.length, 2);
+    run.updateProject(
+      [
+        { path: "src/main.tsx", content: "render(<App />);" },
+        { path: "src/App.tsx", content: "export default () => <ul />;" },
+      ],
+      "src/App.tsx",
+      false,
+    );
+    run.endByUser();
+    const end = await run.listen(new AbortController().signal);
+    assert.equal(end.type, "ended_by_user");
+    assert.deepEqual(end.tests, ['ran the visible tests: 1 of 2 passing; failing: "R2: loads"']);
+    assert.ok(end.type === "ended_by_user" && end.finalProject);
+    assert.deepEqual(
+      end.finalProject.files.map((f) => f.path),
+      ["src/main.tsx", "src/App.tsx"],
+    );
+    assert.match(end.finalProject.diffSinceCheckpoint, /\+export default \(\) => <ul \/>;/);
+    assert.equal(run.artifactFile(), null);
+    assert.deepEqual(
+      types().filter((t) => t !== "round_started" && t !== "problem_set"),
+      ["tests_run", "ended_by_user", "final_project"],
+    );
+  });
+
+  it("keeps the last good preview when a build fails", () => {
+    const { run } = projectSetup();
+    assert.equal(run.startPreview(), true);
+    run.finishPreview({ url: "/preview/a" });
+    run.startPreview();
+    run.finishPreview({ errors: [{ file: "src/App.tsx", line: 1, text: "Expected }" }] });
+    const preview = run.codingState()?.project?.preview;
+    assert.equal(preview?.url, "/preview/a");
+    assert.equal(preview?.errors.length, 1);
+    assert.equal(preview?.seq, 2);
+    assert.equal(preview?.building, false);
+  });
+});

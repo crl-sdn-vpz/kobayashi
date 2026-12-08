@@ -19,3 +19,7 @@ coverage/
 # OS / editors
 .DS_Store
 Thumbs.db
+
+# Python kit (uv)
+.venv/
+__pycache__/

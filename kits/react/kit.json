@@ -1,0 +1,5 @@
+{
+  "setup": "runner/setup-dom.mjs",
+  "alias": { "kobayashi/test": "runner/kit.mjs" },
+  "external": ["jsdom"]
+}
