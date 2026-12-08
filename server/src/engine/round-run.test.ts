@@ -94,6 +94,21 @@ describe("RoundRun", () => {
     assert.deepEqual(await pending, { type: "time_up", remainingSeconds: 0 });
   });
 
+  it("knows when the candidate is talking, in any round, until the turn ends or goes stale", async () => {
+    const { clock, run } = setup(10);
+    assert.equal(run.candidateTalking(), false);
+    run.setTalking(true);
+    assert.equal(run.candidateTalking(), true);
+    run.setTalking(true);
+    await clock.advance(2 * MINUTE);
+    assert.equal(run.candidateTalking(), true);
+    run.setTalking(false);
+    assert.equal(run.candidateTalking(), false);
+    run.setTalking(true);
+    await clock.advance(3 * MINUTE);
+    assert.equal(run.candidateTalking(), false, "a turn the page never ended stops holding lines");
+  });
+
   it("reports a missed start in realistic pace and logs it", async () => {
     const { run, types } = setup(10);
     run.noStart(5_000);

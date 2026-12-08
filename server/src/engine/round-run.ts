@@ -253,6 +253,8 @@ export class RoundRun {
   #integrity: string[] = [];
   /** Test run summaries not yet handed to the model. */
   #tests: string[] = [];
+  /** Since when the candidate holds the talk key or has an answer about to be sent; null if not. */
+  #talkingSince: number | null = null;
 
   constructor(opts: RoundRunOptions, roundType: string, minutes: number) {
     this.#opts = opts;
@@ -557,12 +559,28 @@ export class RoundRun {
     });
   }
 
-  /** The candidate pressed or released the talk key: talking is never quiet. */
+  /**
+   * The candidate started talking, or their turn ended (the answer was sent or discarded).
+   * Talking is never quiet, and the interviewer waits for it (`candidateTalking`).
+   */
   setTalking(talking: boolean): void {
+    if (this.isEnding()) return;
+    this.#talkingSince = talking ? (this.#talkingSince ?? this.#opts.clock.now()) : null;
     const c = this.#work;
-    if (!c || this.isEnding()) return;
+    if (!c) return;
     c.talking = talking;
     this.#spoke();
+  }
+
+  /**
+   * The candidate is talking or about to send an answer, so a line from the interviewer would
+   * talk over them. Ignored after CANDIDATE_TURN_MAX_MS, in case the page never said it ended.
+   */
+  candidateTalking(): boolean {
+    return (
+      this.#talkingSince !== null &&
+      this.#opts.clock.now() - this.#talkingSince < CANDIDATE_TURN_MAX_MS
+    );
   }
 
   /** The candidate explains a piece of code: the model gets the words, the lines and the diff. */
@@ -888,6 +906,9 @@ function numbered(lines: string[], first: number): string {
   const width = String(first + lines.length - 1).length;
   return lines.map((line, i) => `${String(first + i).padStart(width)}| ${line}`).join("\n");
 }
+
+/** Longer than any one spoken answer: a turn still open after this was left open by mistake. */
+const CANDIDATE_TURN_MAX_MS = 3 * 60_000;
 
 const liveCount = (scene: BoardElement[]) => scene.filter((e) => !e.isDeleted).length;
 
