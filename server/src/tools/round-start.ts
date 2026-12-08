@@ -8,6 +8,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import { RoundRun } from "../engine/round-run.ts";
 import { KobayashiError } from "../errors.ts";
+import type { SessionStore } from "../store/session-store.ts";
 import { ensurePage, respond, roundNumberSchema, type ToolDeps } from "./context.ts";
 
 export function registerRoundStart(server: McpServer, deps: ToolDeps): void {
@@ -17,7 +18,7 @@ export function registerRoundStart(server: McpServer, deps: ToolDeps): void {
     {
       title: "Start round",
       description:
-        "Start a planned round: the server starts its timer, shows the round in the simulator page (voice mode) and logs everything from here. Coding and whiteboard rounds need `problem`: the page shows it beside the editor or above the board. Then loop say -> listen until time_up, ended_by_user or the round is complete, and finish with round_end.",
+        "Start a planned round: the server starts its timer, shows the round in the simulator page (voice mode) and logs everything from here. Coding and whiteboard rounds need `problem`: the page shows it beside the editor or above the board. With `previousQuestions` (and `previousProblem`), ask the same again; with `avoid`, choose different ones. Then loop say -> listen until time_up, ended_by_user or the round is complete, and finish with round_end.",
       inputSchema: z.object({
         sessionId: sessionIdSchema,
         round: roundNumberSchema,
@@ -90,11 +91,24 @@ export function registerRoundStart(server: McpServer, deps: ToolDeps): void {
                 quietAfterMinutes: QUIET_AFTER_MS[pace] / 60_000,
               }
             : {}),
-          ...(store.session(sessionId).repeatQuestions
-            ? { previousQuestions: store.previousQuestions(sessionId, round) }
-            : {}),
+          ...earlierAttempts(store, sessionId, round),
           page: pageInfo,
         };
       }),
   );
+}
+
+/**
+ * What earlier sessions (this one is a copy of) asked in this round. Practising with the same
+ * questions reuses them; a retry with new ones avoids them.
+ */
+function earlierAttempts(store: SessionStore, sessionId: string, round: number) {
+  const questions = store.previousQuestions(sessionId, round);
+  const problems = store.previousProblems(sessionId, round);
+  if (store.session(sessionId).repeatQuestions)
+    return {
+      previousQuestions: questions,
+      ...(problems[0] ? { previousProblem: problems[0] } : {}),
+    };
+  return questions.length || problems.length ? { avoid: { questions, problems } } : {};
 }

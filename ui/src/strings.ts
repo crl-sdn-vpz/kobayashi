@@ -58,6 +58,14 @@ export const strings = {
     links: "Study links",
     addLink: "+ Add link",
     removeLink: "Remove link",
+    resources: "Study material · PDF, Markdown or text, up to 3 files of 10 MB",
+    attach: "+ Attach study resources",
+    removeFile: (name: string) => `Remove ${name}`,
+    fileTooBig: (name: string) => `${name} is over 10 MB`,
+    fileType: (name: string) => `${name}: only PDF, Markdown (.md) or text (.txt) files`,
+    tooManyFiles: "Up to 3 files",
+    resourcesNote:
+      "Claude reads them to plan, and the plan lists them. Starting over keeps the original's files.",
     pace: "4 · Pace",
     paces: {
       relaxed: ["Relaxed", "Take as long as you need before you answer."],
@@ -229,6 +237,32 @@ export const strings = {
     noSpeech: "This browser has no speech recognition. Use Chrome.",
     micDenied: "Microphone access was refused. Allow it for this page and reload.",
   },
+  integrity: {
+    title: "INTEGRITY REPORT",
+    declare: "I used no outside help in this round (no search, no AI, no notes).",
+    declareLater: "Not declared yet:",
+    pastesLive: (n: number) =>
+      n === 0 ? "typed by hand · 0 pastes" : `${n} ${n === 1 ? "paste" : "pastes"}`,
+    focus: (losses: number, awayMs: number) =>
+      losses === 0
+        ? "Window in focus for the whole round"
+        : `Left the page ${losses} ${losses === 1 ? "time" : "times"}, ${Math.max(1, Math.round(awayMs / 1000))} s in all`,
+    pastes: (n: number, chars: number) =>
+      n === 0 ? "0 pastes" : `${n} ${n === 1 ? "paste" : "pastes"}, ${chars} characters`,
+    bursts: (n: number) => `${n} typing ${n === 1 ? "burst" : "bursts"} far above hand speed`,
+    silent: (n: number) =>
+      `${n} long ${n === 1 ? "answer" : "answers"} after a silence of 30 s or more`,
+    declared: "Self-declared: no outside help",
+    notDeclared: "No self-declaration",
+    note: "Reported for you, never part of the verdict.",
+  },
+  prep: {
+    before: (n: number) => `BEFORE ROUND ${String(n).padStart(2, "0")}`,
+    waiting: "Claude writes tips for this round once the plan is accepted.",
+    resources: "RESOURCES",
+    upload: "your upload",
+    retry: (n: number) => `Retry round ${String(n).padStart(2, "0")} →`,
+  },
   practise: {
     which: "Questions:",
     same: "Same questions",
@@ -259,6 +293,9 @@ export const strings = {
     notMet: "NOT MET",
     niceToHave: "· nice to have",
     practise: "PRACTISE NEXT",
+    practiseBefore: (n: number) => `PRACTISE BEFORE ROUND ${String(n).padStart(2, "0")}`,
+    retryNew: "Retry with a new problem",
+    retrySame: "or with the same questions",
     strong: "A STRONG ANSWER COVERS",
     pace: "PACE",
     medianStart: "median time to start",

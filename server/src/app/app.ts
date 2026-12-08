@@ -10,6 +10,7 @@ import {
   type ViewName,
 } from "@kobayashi/protocol";
 import type { ActiveRounds } from "../engine/active-rounds.ts";
+import { integrityReport } from "../engine/integrity.ts";
 import type { Inbox } from "../engine/inbox.ts";
 import { KobayashiError } from "../errors.ts";
 import type { SessionStore } from "../store/session-store.ts";
@@ -98,6 +99,8 @@ export class App {
     switch (message.type) {
       case "briefing_submit": {
         const session = store.create(message.briefing, message.copiedFrom ?? null);
+        for (const file of message.resources ?? [])
+          store.saveResource(session.id, file.name, Buffer.from(file.data, "base64"));
         this.show("plan", session.id);
         inbox.push({
           type: "briefing_submitted",
@@ -232,6 +235,37 @@ export class App {
         inbox.push({ type: "session_ended" });
         return;
       }
+      // Integrity signals: recorded while a round runs; one arriving just after it ended is moot.
+      case "focus": {
+        rounds.current()?.run.focus(message.away);
+        return;
+      }
+      case "paste": {
+        rounds.current()?.run.paste(message.where, message.chars, message.lines, message.startLine);
+        this.publish();
+        return;
+      }
+      case "typing_burst": {
+        rounds.current()?.run.typingBurst(message.chars, message.ms);
+        return;
+      }
+      case "self_declare": {
+        const active = rounds.find(message.sessionId, message.round);
+        if (active) active.run.selfDeclare(message.noHelp);
+        else {
+          // Answered on the debrief, after the verdict: the log still takes it.
+          const events = store.events(message.sessionId, message.round);
+          if (events.length === 0)
+            throw new KobayashiError(`round ${message.round} has not started`);
+          store.appendEvent(message.sessionId, message.round, {
+            type: "self_declared",
+            elapsedMs: events.at(-1)?.elapsedMs ?? 0,
+            noHelp: message.noHelp,
+          });
+        }
+        this.publish();
+        return;
+      }
       case "end_round": {
         const active = rounds.current();
         if (!active) throw new KobayashiError("no round is running");
@@ -281,7 +315,10 @@ export class App {
         round: i + 1,
         state,
         verdict: state === "done" ? store.verdict(sessionId, i + 1) : null,
+        prep: store.prep(sessionId, i + 1),
+        integrity: state === "not_started" ? null : integrityReport(store.events(sessionId, i + 1)),
       })),
+      resources: store.resources(sessionId),
       startingRound:
         this.#starting?.sessionId === sessionId && !active ? this.#starting.round : null,
       active:
@@ -300,6 +337,7 @@ export class App {
     const lastStart = events.findLastIndex((e) => e.type === "round_started");
     const transcript = events.slice(lastStart).flatMap(toTranscript);
     return {
+      sessionId,
       round,
       type: planned.type,
       title: planned.title,
@@ -312,6 +350,7 @@ export class App {
       transcript,
       coding: active.run.codingState(),
       board: active.run.boardState(),
+      integrity: integrityReport(events),
     };
   }
 

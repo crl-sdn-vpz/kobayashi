@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import {
   appendFileSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -13,7 +14,11 @@ import {
   type Briefing,
   briefingSchema,
   type Plan,
+  type Prep,
   planSchema,
+  prepSchema,
+  RESOURCE_EXTENSIONS,
+  RESOURCE_MAX_BYTES,
   SESSION_ID,
   type Session,
   type StoredEvent,
@@ -43,8 +48,8 @@ export class SessionStore {
   }
 
   /**
-   * Creates a session. With `copiedFrom`, it records the original and, when the company is the
-   * same, reuses its research so Claude does not search again.
+   * Creates a session. With `copiedFrom`, it records the original, keeps its uploaded study
+   * material and, when the company is the same, reuses its research so Claude does not search again.
    */
   create(briefing: Briefing, copiedFrom: string | null = null): Session {
     const original = copiedFrom ? this.session(copiedFrom) : null;
@@ -71,6 +76,10 @@ export class SessionStore {
     const research = original ? this.readText(original.id, "research.md") : null;
     if (original && research !== null && original.company === session.company) {
       writeFileSync(join(dir, "research.md"), research);
+    }
+    if (original) {
+      for (const name of this.resources(original.id))
+        copyFileSync(this.resourcePath(original.id, name), join(dir, "resources", name));
     }
     return session;
   }
@@ -126,6 +135,71 @@ export class SessionStore {
       if (questions.length > 0) return questions;
     }
     return [];
+  }
+
+  /** Saves uploaded study material in resources/; the name is already validated. */
+  saveResource(id: string, name: string, data: Buffer): string {
+    if (data.length > RESOURCE_MAX_BYTES)
+      throw new KobayashiError(`${name} is over ${RESOURCE_MAX_BYTES / 1024 / 1024} MB`);
+    const dir = join(this.#dir(id), "resources");
+    mkdirSync(dir, { recursive: true });
+    const path = join(dir, name);
+    writeFileSync(path, data);
+    return path;
+  }
+
+  /** Uploaded study material (not links.md), by file name. */
+  resources(id: string): string[] {
+    const dir = join(this.#dir(id), "resources");
+    if (!existsSync(dir)) return [];
+    return readdirSync(dir)
+      .filter(
+        (n) => n !== "links.md" && RESOURCE_EXTENSIONS.some((e) => n.toLowerCase().endsWith(e)),
+      )
+      .sort();
+  }
+
+  resourcePath(id: string, name: string): string {
+    return join(this.#dir(id), "resources", name);
+  }
+
+  savePrep(id: string, round: number, prep: Prep): string {
+    if (!this.plan(id)?.rounds[round - 1])
+      throw new KobayashiError(`session ${id} has no planned round ${round}`);
+    const dir = this.roundDir(id, round);
+    mkdirSync(dir, { recursive: true });
+    const path = join(dir, "prep.json");
+    writeJson(path, prep);
+    return path;
+  }
+
+  prep(id: string, round: number): Prep | null {
+    const path = join(this.roundDir(id, round), "prep.json");
+    return existsSync(path) ? prepSchema.parse(JSON.parse(readFileSync(path, "utf8"))) : null;
+  }
+
+  /** rounds/<n>/artifact.*: the final code or board. */
+  saveArtifact(id: string, round: number, name: string, content: string): string {
+    const dir = this.roundDir(id, round);
+    mkdirSync(dir, { recursive: true });
+    const path = join(dir, name);
+    writeFileSync(path, content);
+    return path;
+  }
+
+  /**
+   * Titles of the problems this round used in the sessions this one was copied from, latest
+   * first, without repeats: a retry with a new problem avoids them.
+   */
+  previousProblems(id: string, round: number): string[] {
+    const titles: string[] = [];
+    for (let from = this.session(id).copiedFrom; from; from = this.session(from).copiedFrom) {
+      for (const e of this.events(from, round).reverse()) {
+        const title = e.type === "problem_set" ? (e.problem as { title?: unknown })?.title : null;
+        if (typeof title === "string" && !titles.includes(title)) titles.push(title);
+      }
+    }
+    return titles;
   }
 
   /** The briefing as submitted; null for sessions from before briefing.json existed. */

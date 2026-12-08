@@ -131,7 +131,19 @@ export function BoardMain({
               : strings.coding.sinceCheckpoint(minutes)}
           </span>
         </div>
-        <div className="board-canvas">
+        <div
+          className="board-canvas"
+          onPasteCapture={(e) => {
+            const text = e.clipboardData.getData("text/plain");
+            if (!ending && text)
+              send({
+                type: "paste",
+                where: "board",
+                chars: text.length,
+                lines: text.split("\n").length,
+              });
+          }}
+        >
           <Suspense fallback={<p className="muted editor-loading">{s.loading}</p>}>
             <Whiteboard
               initialScene={board.scene}
@@ -158,7 +170,7 @@ export function BoardMain({
         </div>
         <div className="code-footer">
           {ending ? (
-            <EndingCard />
+            <EndingCard active={active} send={send} />
           ) : pending ? (
             <>
               <span className="checkpoint-note" role="status">

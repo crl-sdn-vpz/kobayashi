@@ -914,10 +914,60 @@ details ul {
   border: 1px solid var(--rule);
   background: var(--panel);
   display: flex;
-  align-items: center;
-  gap: 14px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
   text-align: left;
   animation: enter 0.3s ease-out;
+}
+.ending-card > p {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.self-declare {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.self-declare input {
+  margin-top: 3px;
+  accent-color: var(--primary);
+}
+.integrity-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--muted);
+}
+.resource-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.resource-list .detail {
+  color: var(--muted);
+  font-size: 13px;
+}
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* Saved sessions: continue, or start over from the briefing */

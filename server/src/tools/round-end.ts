@@ -1,4 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/server";
+import { integrityReport } from "../engine/integrity.ts";
 import { checkVerdict } from "../engine/verdict.ts";
 import { KobayashiError } from "../errors.ts";
 import {
@@ -16,7 +17,7 @@ export function registerRoundEnd(server: McpServer, { store, rounds, app }: Tool
     {
       title: "End round",
       description:
-        "Stop the round and save its verdict. Every planned signal needs a result; met signals need evidence quoted verbatim from the candidate's answers. One unmet must-have means REJECTED. Rejected calls list what to fix.",
+        "Stop the round and save its verdict. Every planned signal needs a result; met signals need evidence quoted verbatim from the candidate's answers. One unmet must-have means REJECTED. Rejected calls list what to fix. The result carries the round's integrity report: mention it in the debrief notes, never weigh it in the verdict. Then prep_save the next round.",
       inputSchema: verdictInputSchema.extend({
         sessionId: sessionIdSchema,
         round: roundNumberSchema,
@@ -51,6 +52,8 @@ export function registerRoundEnd(server: McpServer, { store, rounds, app }: Tool
           practiceAdvice: input.practiceAdvice,
           pace: paceStats(store.briefing(sessionId)?.pace ?? "relaxed", events),
         });
+        const artifact = active?.run.artifactFile();
+        if (artifact) store.saveArtifact(sessionId, round, artifact.name, artifact.content);
         if (active) {
           active.run.end(input.verdict, input.endedBy);
           rounds.clear();
@@ -67,7 +70,13 @@ export function registerRoundEnd(server: McpServer, { store, rounds, app }: Tool
         store.setStatus(sessionId, complete ? "complete" : "in_progress");
         app.show("debrief", sessionId, round);
         const next = states.indexOf("not_started");
-        return { saved: path, verdict: input.verdict, nextRound: next >= 0 ? next + 1 : null };
+        return {
+          saved: path,
+          verdict: input.verdict,
+          nextRound: next >= 0 ? next + 1 : null,
+          // Reported, never a reason to change the verdict; the page shows it on the debrief.
+          integrity: integrityReport(store.events(sessionId, round)),
+        };
       }),
   );
 }

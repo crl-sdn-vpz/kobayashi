@@ -291,4 +291,41 @@ describe("App", () => {
       missedStarts: 1,
     });
   });
+
+  it("saves uploads, reports integrity and takes a self-declaration after the verdict", async () => {
+    const { app, store, rounds, clock } = setup();
+    app.handle({
+      type: "briefing_submit",
+      briefing: { role: "Backend Engineer", seniority: "senior", topics: ["caching"] },
+      resources: [{ name: "guide.md", data: Buffer.from("# Guide").toString("base64") }],
+    });
+    const id = app.focusedSession() ?? "";
+    assert.deepEqual(app.state().current?.resources, ["guide.md"]);
+    store.savePlan(id, { ...plan, status: "accepted" });
+    const run = new RoundRun(
+      {
+        clock,
+        durationMs: 60_000,
+        log: (e, t) => store.appendEvent(id, 1, { ...e, elapsedMs: t }),
+      },
+      "questionnaire",
+      1,
+    );
+    rounds.start({ sessionId: id, round: 1, run });
+    app.handle({ type: "focus", away: true });
+    await clock.advance(5_000);
+    app.handle({ type: "focus", away: false });
+    run.end("PASS", "interviewer");
+    rounds.clear();
+    app.handle({ type: "focus", away: true }); // after the round: ignored
+    app.handle({ type: "self_declare", sessionId: id, round: 1, noHelp: true });
+    const integrity = app.state().current?.rounds[0]?.integrity;
+    assert.equal(integrity?.focusLosses, 1);
+    assert.equal(integrity?.awayMs, 5_000);
+    assert.equal(integrity?.selfDeclared, true);
+    assert.throws(
+      () => app.handle({ type: "self_declare", sessionId: id, round: 2, noHelp: true }),
+      /has not started/,
+    );
+  });
 });
