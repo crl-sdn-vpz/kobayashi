@@ -35,6 +35,10 @@ export class ActiveRounds {
     return this.#current;
   }
 
+  current(): ActiveRound | null {
+    return this.#current;
+  }
+
   find(sessionId: string, round: number): ActiveRound | null {
     const c = this.#current;
     return c && c.sessionId === sessionId && c.round === round ? c : null;

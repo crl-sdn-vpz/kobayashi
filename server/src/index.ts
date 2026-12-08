@@ -1,8 +1,10 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { KOBAYASHI_HOME, STILL_WAITING_MS } from "./config.ts";
+import { App } from "./app/app.ts";
+import { KOBAYASHI_HOME, STILL_WAITING_MS, UI_DIR } from "./config.ts";
 import { ActiveRounds } from "./engine/active-rounds.ts";
 import { systemClock } from "./engine/clock.ts";
+import { Inbox } from "./engine/inbox.ts";
 import { SessionStore } from "./store/session-store.ts";
 import type { ToolDeps } from "./tools/context.ts";
 import { registerListen } from "./tools/listen.ts";
@@ -14,20 +16,45 @@ import { registerSay } from "./tools/say.ts";
 import { registerSessionCreate } from "./tools/session-create.ts";
 import { registerSessionList } from "./tools/session-list.ts";
 import { registerSessionLoad } from "./tools/session-load.ts";
+import { registerUiOpen } from "./tools/ui-open.ts";
+import { openBrowser } from "./ui/open-browser.ts";
+import { UiServer } from "./ui/ui-server.ts";
+
+const store = new SessionStore(KOBAYASHI_HOME);
+const rounds = new ActiveRounds();
+const inbox = new Inbox(systemClock, STILL_WAITING_MS);
+// The page server and the app refer to each other; the server is created first and calls back late.
+let app: App | null = null;
+const ui = new UiServer({
+  staticDir: UI_DIR,
+  onMessage: (message) => app?.handle(message),
+  onConnect: () => (app ? [{ type: "state", state: app.state() }] : []),
+});
+app = new App({ store, rounds, inbox, broadcast: (message) => ui.broadcast(message) });
 
 const deps: ToolDeps = {
-  store: new SessionStore(KOBAYASHI_HOME),
-  rounds: new ActiveRounds(),
+  store,
+  rounds,
+  inbox,
+  app,
+  page: {
+    url: () => ui.url(),
+    get clientCount() {
+      return ui.clientCount;
+    },
+    open: openBrowser,
+  },
   clock: systemClock,
   stillWaitingMs: STILL_WAITING_MS,
 };
 
 serveStdio(() => {
-  const server = new McpServer({ name: "kobayashi", version: "0.1.0" });
+  const server = new McpServer({ name: "kobayashi", version: "0.2.0" });
   for (const register of [
     registerSessionCreate,
     registerSessionList,
     registerSessionLoad,
+    registerUiOpen,
     registerResearchSave,
     registerPlanSave,
     registerRoundStart,

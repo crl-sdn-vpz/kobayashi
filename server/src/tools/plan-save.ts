@@ -1,18 +1,33 @@
+import { PLAN_SOURCES, plannedRoundSchema, sessionIdSchema } from "@kobayashi/protocol";
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
-import { planSchema, sessionIdSchema } from "../store/schemas.ts";
 import { respond, type ToolDeps } from "./context.ts";
 
-export function registerPlanSave(server: McpServer, { store }: ToolDeps): void {
+export function registerPlanSave(server: McpServer, { store, app }: ToolDeps): void {
   server.registerTool(
     "plan_save",
     {
       title: "Save plan",
       description:
-        "Save the interview plan the user accepted: rounds in order, each with signals marked must-have or not. Locked once a round starts.",
-      inputSchema: z.object({ sessionId: sessionIdSchema, rounds: planSchema.shape.rounds }),
+        "Save the interview plan: rounds in order, each with signals marked must-have or not. 'proposed' shows it in the simulator page for the user to accept or change; 'accepted' is for plans the user accepted in the chat. Locked once a round starts.",
+      inputSchema: z.object({
+        sessionId: sessionIdSchema,
+        status: z.enum(["proposed", "accepted"]).default("proposed"),
+        source: z
+          .enum(PLAN_SOURCES)
+          .describe("official process, reconstruction from reports, or generic loop"),
+        basis: z
+          .string()
+          .min(1)
+          .describe("One or two sentences on what the plan is built from, shown to the user"),
+        rounds: z.array(plannedRoundSchema).min(1),
+      }),
     },
-    ({ sessionId, rounds }) =>
-      respond(() => ({ saved: store.savePlan(sessionId, { rounds }), rounds: rounds.length })),
+    ({ sessionId, ...plan }) =>
+      respond(() => {
+        const saved = store.savePlan(sessionId, plan);
+        app.show("plan", sessionId);
+        return { saved, status: plan.status, rounds: plan.rounds.length };
+      }),
   );
 }

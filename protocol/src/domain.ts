@@ -10,6 +10,9 @@ export const ROUND_TYPES = [
   "behavioural",
   "assessment",
 ] as const;
+export type RoundType = (typeof ROUND_TYPES)[number];
+/** Round types the simulator can run today: each needs a playbook in skills/kobayashi/rounds/. */
+export const RUNNABLE_ROUND_TYPES: readonly RoundType[] = ["questionnaire"];
 
 export const linkSchema = z.object({
   title: z.string().min(1).optional(),
@@ -18,23 +21,23 @@ export const linkSchema = z.object({
 
 export const briefingSchema = z
   .object({
-    role: z.string().min(1).describe("Role title, e.g. 'Backend Engineer'"),
-    seniority: z.string().min(1).describe("e.g. 'junior', 'mid', 'senior', 'staff'"),
-    company: z.string().min(1).optional().describe("Target company, if any"),
-    jobDescription: z.string().min(1).optional(),
+    role: z.string().trim().min(1).describe("Role title, e.g. 'Backend Engineer'"),
+    seniority: z.string().trim().min(1).describe("e.g. 'junior', 'mid', 'senior', 'staff'"),
+    company: z.string().trim().min(1).optional().describe("Target company, if any"),
+    jobDescription: z.string().trim().min(1).optional(),
     topics: z
       .array(z.string().min(1))
       .optional()
       .describe("Topics to cover when there is no job description"),
     knownQuestions: z.array(z.string().min(1)).optional(),
-    notes: z.string().min(1).optional(),
+    notes: z.string().trim().min(1).optional(),
     links: z
       .array(linkSchema)
       .optional()
       .describe("Study material or reference links the user gave"),
   })
   .refine((b) => b.jobDescription !== undefined || (b.topics?.length ?? 0) > 0, {
-    message: "give a jobDescription or at least one topic",
+    message: "give a job description or at least one topic",
   });
 export type Briefing = z.infer<typeof briefingSchema>;
 
@@ -68,6 +71,11 @@ export const plannedRoundSchema = z
     focus: z.string().min(1).describe("What the round covers"),
     signals: z.array(signalSchema).min(1),
     problemSeed: z.string().min(1).optional().describe("Problem or question theme to start from"),
+    vocabulary: z
+      .array(z.string().min(1))
+      .max(50)
+      .optional()
+      .describe("Technical terms the candidate is likely to say; biases speech recognition"),
   })
   .refine((r) => r.signals.some((s) => s.mustHave), {
     message: "each round needs at least one must-have signal",
@@ -77,7 +85,22 @@ export const plannedRoundSchema = z
   });
 export type PlannedRound = z.infer<typeof plannedRoundSchema>;
 
-export const planSchema = z.object({ rounds: z.array(plannedRoundSchema).min(1) });
+export const PLAN_SOURCES = ["official", "reconstruction", "generic"] as const;
+
+export const planSchema = z.object({
+  /** M1 plans on disk have no status: they were saved after the user accepted them. */
+  status: z.enum(["proposed", "accepted"]).default("accepted"),
+  source: z
+    .enum(PLAN_SOURCES)
+    .optional()
+    .describe("official process, reconstruction from reports, or generic loop"),
+  basis: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("One or two sentences on what the plan is built from"),
+  rounds: z.array(plannedRoundSchema).min(1),
+});
 export type Plan = z.infer<typeof planSchema>;
 
 export const evidenceSchema = z.object({
@@ -85,7 +108,11 @@ export const evidenceSchema = z.object({
     .string()
     .min(1)
     .describe("Verbatim words from one of the candidate's answers in this round"),
-  note: z.string().min(1).optional().describe("Why this quote supports the result"),
+  note: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Why this quote supports the result; the inferred reading if garbled"),
 });
 
 export const signalResultSchema = z.object({
@@ -105,6 +132,30 @@ export const verdictInputSchema = z.object({
   endedBy: z.enum(END_REASONS),
 });
 export type VerdictInput = z.infer<typeof verdictInputSchema>;
+
+/** rounds/<n>/verdict.json */
+export interface VerdictFile {
+  round: number;
+  type: RoundType;
+  title: string;
+  verdict: "PASS" | "REJECTED";
+  endedBy: (typeof END_REASONS)[number];
+  plannedMinutes: number;
+  elapsedSeconds: number;
+  decidedAt: string;
+  signals: (z.infer<typeof signalSchema> & Partial<z.infer<typeof signalResultSchema>>)[];
+  summary: string;
+  practiceAdvice: string[];
+}
+
+export const SAY_KINDS = ["question", "follow_up", "other"] as const;
+export type SayKind = (typeof SAY_KINDS)[number];
+
+export const alternativeSchema = z.object({
+  text: z.string(),
+  confidence: z.number().min(0).max(1),
+});
+export type Alternative = z.infer<typeof alternativeSchema>;
 
 /** One line of rounds/<n>/events.jsonl. */
 export const storedEventSchema = z

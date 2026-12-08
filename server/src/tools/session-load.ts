@@ -1,9 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
-import { sessionIdSchema } from "../store/schemas.ts";
+import { sessionIdSchema } from "@kobayashi/protocol";
 import { respond, type ToolDeps } from "./context.ts";
 
-export function registerSessionLoad(server: McpServer, { store }: ToolDeps): void {
+export function registerSessionLoad(server: McpServer, { store, app }: ToolDeps): void {
   server.registerTool(
     "session_load",
     {
@@ -15,6 +15,7 @@ export function registerSessionLoad(server: McpServer, { store }: ToolDeps): voi
       respond(() => {
         const session = store.session(sessionId);
         const plan = store.plan(sessionId);
+        if (app.focusedSession() !== sessionId) app.show("plan", sessionId);
         return {
           session,
           briefing: store.readText(sessionId, "briefing.md"),

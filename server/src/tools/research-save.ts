@@ -1,9 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
-import { linkSchema, sessionIdSchema } from "../store/schemas.ts";
+import { linkSchema, sessionIdSchema } from "@kobayashi/protocol";
 import { respond, type ToolDeps } from "./context.ts";
 
-export function registerResearchSave(server: McpServer, { store }: ToolDeps): void {
+export function registerResearchSave(server: McpServer, { store, app }: ToolDeps): void {
   server.registerTool(
     "research_save",
     {
@@ -20,6 +20,10 @@ export function registerResearchSave(server: McpServer, { store }: ToolDeps): vo
       }),
     },
     ({ sessionId, findings, sources }) =>
-      respond(() => ({ saved: store.saveResearch(sessionId, findings, sources) })),
+      respond(() => {
+        const saved = store.saveResearch(sessionId, findings, sources);
+        app.publish();
+        return { saved };
+      }),
   );
 }
