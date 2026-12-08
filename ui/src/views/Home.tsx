@@ -50,6 +50,21 @@ export function HomeView({ state, connected, send, onBrief, onWarmup, onPresets 
   );
   const finished = stubs.filter((st) => !st.open && !st.archived);
   const now = new Date();
+  const sections = [
+    { id: "home-start", label: s.contents.start },
+    { id: "home-how", label: s.contents.how },
+    ...(resumable.length
+      ? [{ id: "home-resume", label: s.contents.resume(resumable.length) }]
+      : []),
+    { id: "home-stubs", label: s.contents.stubs(finished.length) },
+  ];
+  const { pastHero, active } = useSections(sections.map((x) => x.id));
+  const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ block: "start" });
+  const pointers = [
+    ...(resumable.length ? [["home-resume", s.pointers.resume(resumable.length)]] : []),
+    ...(finished.length ? [["home-stubs", s.pointers.stubs(finished.length)]] : []),
+    ...(stubs.length === 0 ? [["home-how", s.pointers.how]] : []),
+  ];
 
   const archive = (stub: Stub, value: boolean) => {
     for (const m of stub.members)
@@ -83,11 +98,49 @@ export function HomeView({ state, connected, send, onBrief, onWarmup, onPresets 
         <ClaudeStatus state={state} connected={connected} send={send} canEnd />
       </header>
 
-      <section className="home-hero">
+      <nav
+        className="home-contents"
+        data-shown={pastHero}
+        aria-hidden={!pastHero}
+        aria-label={s.contents.label}
+      >
+        <Logo size={34} />
+        <ol>
+          {sections.map((x, i) => (
+            <li key={x.id}>
+              <button
+                type="button"
+                aria-current={active === x.id ? "location" : undefined}
+                tabIndex={pastHero ? 0 : -1}
+                onClick={() => jump(x.id)}
+              >
+                <span className="contents-num">{"①②③④"[i]}</span> {x.label}
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      <section className="home-hero" id="home-start">
         <div className="home-lead">
           <Overprint>{s.title}</Overprint>
           <p className="lead deal">{s.lead}</p>
           <span className="hand">{s.note}</span>
+          {pointers.length > 0 && (
+            <div className="pointers">
+              {pointers.map(([id, text], i) => (
+                <button
+                  key={id}
+                  type="button"
+                  className="hand pointer"
+                  style={{ rotate: `${i % 2 ? 1.5 : -1.5}deg` }}
+                  onClick={() => jump(id as string)}
+                >
+                  {text}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <div className="ways-wrap">
           <nav className="ways deal" aria-label="New interview">
@@ -101,7 +154,7 @@ export function HomeView({ state, connected, send, onBrief, onWarmup, onPresets 
         </div>
       </section>
 
-      <section className="home-how" aria-labelledby="how-title">
+      <section className="home-how" id="home-how" aria-labelledby="how-title">
         <h2 id="how-title" className="ink-title">
           {s.how}
         </h2>
@@ -117,7 +170,7 @@ export function HomeView({ state, connected, send, onBrief, onWarmup, onPresets 
       </section>
 
       {resumable.length > 0 && (
-        <section className="home-resume" aria-labelledby="resume-title">
+        <section className="home-resume" id="home-resume" aria-labelledby="resume-title">
           <div className="stubs-head">
             <h2 id="resume-title" className="ink-title">
               {s.resume}
@@ -138,7 +191,7 @@ export function HomeView({ state, connected, send, onBrief, onWarmup, onPresets 
         </section>
       )}
 
-      <section className="home-stubs" aria-labelledby="stubs-title">
+      <section className="home-stubs" id="home-stubs" aria-labelledby="stubs-title">
         <div className="stubs-head">
           <h2 id="stubs-title" className="ink-title">
             {showArchive ? s.archiveTitle : s.stubs}
@@ -190,6 +243,18 @@ export function HomeView({ state, connected, send, onBrief, onWarmup, onPresets 
         )}
       </section>
       <footer className="home-foot muted">{s.footer}</footer>
+      <button
+        type="button"
+        className="to-top"
+        data-shown={pastHero}
+        aria-hidden={!pastHero}
+        tabIndex={pastHero ? 0 : -1}
+        aria-label={s.topLabel}
+        onClick={() => window.scrollTo({ top: 0 })}
+      >
+        <Kobi mood="happy" size={64} />
+        <span className="hand">{s.top}</span>
+      </button>
     </div>
   );
 }
@@ -338,4 +403,39 @@ function StubMenu({ stub, onPractise, onStartOver, onArchive }: StubActions & { 
       )}
     </>
   );
+}
+
+/**
+ * Whether the welcome has scrolled out of view (the contents strip and the top button then show),
+ * and which section is being read: the last one whose top has passed a line near the top.
+ */
+function useSections(ids: string[]) {
+  const [pastHero, setPastHero] = useState(false);
+  const [active, setActive] = useState<string | null>(null);
+  const key = ids.join(" ");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the ids are compared through key
+  useEffect(() => {
+    const onScroll = () => {
+      const hero = document.getElementById(ids[0] ?? "");
+      setPastHero(hero ? hero.getBoundingClientRect().bottom < 80 : false);
+      let current: string | null = null;
+      for (const id of ids) {
+        const top = document.getElementById(id)?.getBoundingClientRect().top;
+        if (top !== undefined && top < window.innerHeight * 0.35) current = id;
+      }
+      // At the bottom of the page the last section may never reach that line: it is the one read.
+      const atBottom =
+        window.scrollY > 0 &&
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      setActive(atBottom ? (ids.at(-1) ?? current) : current);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [key]);
+  return { pastHero, active };
 }
