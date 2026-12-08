@@ -87,9 +87,9 @@ export const strings = {
       "sessions are saved in ~/.kobayashi on this machine",
     ],
     pointers: {
-      resume: (n: number) => `↓ ${n} ${n === 1 ? "loop" : "loops"} waiting for you`,
-      stubs: (n: number) => `↓ ${n} ${n === 1 ? "stub" : "stubs"} in the back`,
-      how: "↓ how it works",
+      resume: (n: number) => `${n} ${n === 1 ? "loop" : "loops"} waiting for you`,
+      stubs: (n: number) => `${n} ${n === 1 ? "stub" : "stubs"} in the back`,
+      how: "first time? how it works",
     },
     contents: {
       label: "On this page",
@@ -98,7 +98,6 @@ export const strings = {
       resume: (n: number) => `where you left off (${n})`,
       stubs: (n: number) => `the stubs (${n})`,
     },
-    top: "↑ top",
     topLabel: "Back to the top",
     resume: "where you left off",
     resumeHint: "(open loops, newest first)",

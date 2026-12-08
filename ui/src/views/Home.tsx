@@ -60,10 +60,10 @@ export function HomeView({ state, connected, send, onBrief, onWarmup, onPresets 
   ];
   const { pastHero, active } = useSections(sections.map((x) => x.id));
   const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ block: "start" });
-  const pointers = [
-    ...(resumable.length ? [["home-resume", s.pointers.resume(resumable.length)]] : []),
-    ...(finished.length ? [["home-stubs", s.pointers.stubs(finished.length)]] : []),
-    ...(stubs.length === 0 ? [["home-how", s.pointers.how]] : []),
+  const pointers: (readonly [string, string])[] = [
+    ...(resumable.length ? [["home-resume", s.pointers.resume(resumable.length)] as const] : []),
+    ...(finished.length ? [["home-stubs", s.pointers.stubs(finished.length)] as const] : []),
+    ...(stubs.length === 0 ? [["home-how", s.pointers.how] as const] : []),
   ];
 
   const archive = (stub: Stub, value: boolean) => {
@@ -126,21 +126,6 @@ export function HomeView({ state, connected, send, onBrief, onWarmup, onPresets 
           <Overprint>{s.title}</Overprint>
           <p className="lead deal">{s.lead}</p>
           <span className="hand">{s.note}</span>
-          {pointers.length > 0 && (
-            <div className="pointers">
-              {pointers.map(([id, text], i) => (
-                <button
-                  key={id}
-                  type="button"
-                  className="hand pointer"
-                  style={{ rotate: `${i % 2 ? 1.5 : -1.5}deg` }}
-                  onClick={() => jump(id as string)}
-                >
-                  {text}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
         <div className="ways-wrap">
           <nav className="ways deal" aria-label="New interview">
@@ -152,6 +137,18 @@ export function HomeView({ state, connected, send, onBrief, onWarmup, onPresets 
             {stubs.length === 0 && <span className="hand">{s.firstHint}</span>}
           </div>
         </div>
+        {pointers.map(([id, text], i) => (
+          <button
+            key={id}
+            type="button"
+            className="hand margin-note"
+            data-side={i % 2 ? "right" : "left"}
+            onClick={() => jump(id)}
+          >
+            <span className="margin-note-text">{text}</span>
+            <MarginArrow />
+          </button>
+        ))}
       </section>
 
       <section className="home-how" id="home-how" aria-labelledby="how-title">
@@ -252,8 +249,10 @@ export function HomeView({ state, connected, send, onBrief, onWarmup, onPresets 
         aria-label={s.topLabel}
         onClick={() => window.scrollTo({ top: 0 })}
       >
-        <Kobi mood="happy" size={64} />
-        <span className="hand">{s.top}</span>
+        <svg viewBox="0 0 24 28" aria-hidden="true">
+          <path d="M12 25 C 11.5 18, 12.5 10, 12 3" />
+          <path d="M5 10 L12 3 L19 10" />
+        </svg>
       </button>
     </div>
   );
@@ -438,4 +437,14 @@ function useSections(ids: string[]) {
     };
   }, [key]);
   return { pastHero, active };
+}
+
+/** A hand-drawn arrow curling down the margin, from a note to what is below. */
+function MarginArrow() {
+  return (
+    <svg className="margin-arrow" viewBox="0 0 44 230" aria-hidden="true">
+      <path d="M34 4 C 10 30, 4 110, 12 214" />
+      <path d="M4 200 L12 216 L24 204" />
+    </svg>
+  );
 }
