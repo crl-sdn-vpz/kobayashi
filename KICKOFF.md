@@ -54,8 +54,8 @@ kobayashi/
     rubrics.md          writing signals, gathering evidence, deciding the verdict
     research.md         looking up a company's process, labelling confidence, citing sources
     feedback.md         debrief format
-  challenges/<id>/      runnable challenges: challenge.json, files/, tests/, solution/, mock/ (M6)
-  kits/                 pinned dependencies per stack, installed with Kobayashi (M6)
+  challenges/examples/  hand-written runnable challenges: models, fallback, test fixtures (M6)
+  kits/<stack>/         project base, test helpers and pinned packages per stack (M6)
   server/               MCP server (stdio) + local HTTP/WebSocket server
     src/tools/          one file per MCP tool
     src/engine/         round engine: timer, event log, checkpoint and nudge logic
@@ -82,7 +82,7 @@ packaging.
 | `prep_save` | Tips and resources shown on the plan before a round, from the plan and earlier results (added in M5) |
 | `listen` | Wait for the next event and return it |
 | `artifact_get` | Read the current code (M3, numbered lines; M6: the file tree or one file) or board (M4) on demand |
-| `challenge_list` | Library challenges that fit a stack, level and tags, minus those used before (M6) |
+| `challenge_save` | Coding rounds: store the problem Claude wrote for the plan (statement, starting files, tests, solution, mock API); the server runs its checks and returns any failures (M6) |
 | `round_end` | Stop the timer, save verdict and feedback |
 
 `listen` returns one typed event: `answer` (transcript), `checkpoint` (transcript + code diff
@@ -109,6 +109,7 @@ result as a summary, and the final review gets the hidden tests' results (docs/a
   plan.json             rounds: type, minutes, focus, signals (mustHave flag), problem seed
   rounds/<n>/events.jsonl   append-only log; the source of truth for a round
   rounds/<n>/artifact.*     final code file or whiteboard scene
+  rounds/<n>/challenge/     M6: the problem Claude wrote, checked by the server
   rounds/<n>/workspace/     M6: the candidate's project in a runnable challenge (its final state is the artifact)
   rounds/<n>/verdict.json   verdict, signal results with quoted evidence, practice advice
 ```
@@ -172,13 +173,16 @@ Signals with evidence, integrity report, practice tips and resources before each
 copy a session, retry a round with a new problem.
 
 ### M6 — Runnable challenges (added 2026-12-08, docs/adr/0004)
-Challenge folders and a first library; multi-file editor with file tree and tabs; Run, Test and
-output panel; checkpoints carry every changed file's diff; run and test summaries on the next
-`listen` result; hidden tests at the end; plans say whether running code is allowed.
-Steps, each ending in a working state: (1) folders, library and multi-file editor;
-(2) TypeScript/JavaScript in a browser worker; (3) React with a preview frame and a mock API;
-(4) Node backends as limited local processes; (5) Python (FastAPI) after a one-time setup the
-user agrees to. Ask for each new dependency when its step comes.
+Claude writes each coding round's problem for the plan, on a tested base per stack; the server
+checks it (solution passes, starting files fail, every test names a requirement) before
+accepting it. Multi-file editor with file tree and tabs; Run, Test and output panel;
+checkpoints carry every changed file's diff; run and test summaries on the next `listen`
+result; hidden tests at the end; plans say whether running code is allowed.
+Steps, each ending in a working state: (1) React base, `challenge_save` and its checks, proved
+with problems Claude writes (the main risk); (2) multi-file editor, preview frame and mock API;
+(3) TypeScript/JavaScript in a browser worker; (4) Express as limited local Node processes;
+(5) Python (FastAPI) after a one-time setup the user agrees to. Examples per stack as each one
+lands. Ask for each new dependency when its step comes.
 
 ### M7 — Claude Desktop
 Package the server as a desktop extension, with the challenge kits. Render the UI as an MCP App
