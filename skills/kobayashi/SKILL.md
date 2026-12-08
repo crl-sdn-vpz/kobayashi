@@ -59,7 +59,7 @@ ones. Adjust until the user accepts, then call `plan_save`.
 2. Loop:
    - Call `say` with the interviewer's next line, then show the user exactly that line, as
      `**INTERVIEWER:** <line>`, under a status line such as `ROUND 1 · QUESTIONNAIRE · 14 MIN LEFT`
-     (from `remainingSeconds`, in whole minutes). Show nothing else, then end your turn.
+     (from `remainingSeconds`, in whole minutes rounded up). Show nothing else, then end your turn.
    - The user's next message is the candidate's answer. Call `listen` with it as `answer`,
      verbatim and complete: never summarise, fix or trim it.
    - `listen` returns `answer`: continue as the playbook says. `still_waiting`: call `listen` again
