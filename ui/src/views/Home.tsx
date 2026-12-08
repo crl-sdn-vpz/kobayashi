@@ -1,5 +1,5 @@
 import type { AppState, ClientMessage, SessionSummary } from "@kobayashi/protocol";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ClaudeStatus } from "../components/ClaudeStatus.tsx";
 import { Kobi, Logo } from "../components/Kobi.tsx";
 import { Overprint } from "../components/Overprint.tsx";
@@ -60,11 +60,19 @@ export function HomeView({ state, connected, send, onBrief, onWarmup, onPresets 
   ];
   const { pastHero, active } = useSections(sections.map((x) => x.id));
   const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ block: "start" });
-  const pointers: (readonly [string, string])[] = [
-    ...(resumable.length ? [["home-resume", s.pointers.resume(resumable.length)] as const] : []),
-    ...(finished.length ? [["home-stubs", s.pointers.stubs(finished.length)] as const] : []),
-    ...(stubs.length === 0 ? [["home-how", s.pointers.how] as const] : []),
+  // Jumps, all in the left margin: from the welcome to the first section worth seeing, and from
+  // each of those to the next. More sections later only add links to the chain.
+  const targets: { id: string; text: string }[] = [
+    ...(resumable.length ? [{ id: "home-resume", text: s.pointers.resume(resumable.length) }] : []),
+    ...(finished.length ? [{ id: "home-stubs", text: s.pointers.stubs(finished.length) }] : []),
+    ...(stubs.length === 0 ? [{ id: "home-how", text: s.pointers.how }] : []),
   ];
+  const jumps = targets.map((to, i) => ({ from: targets[i - 1]?.id ?? "home-start", ...to }));
+  const reach = useReach(jumps);
+  const noteFrom = (from: string) => {
+    const j = jumps.find((x) => x.from === from);
+    return j && <JumpNote key={j.id} text={j.text} reach={reach[j.id]} onJump={() => jump(j.id)} />;
+  };
 
   const archive = (stub: Stub, value: boolean) => {
     for (const m of stub.members)
@@ -137,18 +145,7 @@ export function HomeView({ state, connected, send, onBrief, onWarmup, onPresets 
             {stubs.length === 0 && <span className="hand">{s.firstHint}</span>}
           </div>
         </div>
-        {pointers.map(([id, text], i) => (
-          <button
-            key={id}
-            type="button"
-            className="hand margin-note"
-            data-side={i % 2 ? "right" : "left"}
-            onClick={() => jump(id)}
-          >
-            <span className="margin-note-text">{text}</span>
-            <MarginArrow />
-          </button>
-        ))}
+        {noteFrom("home-start")}
       </section>
 
       <section className="home-how" id="home-how" aria-labelledby="how-title">
@@ -164,6 +161,7 @@ export function HomeView({ state, connected, send, onBrief, onWarmup, onPresets 
           ))}
         </ol>
         <p className="how-needs muted">{s.needs.join(" · ")}</p>
+        {noteFrom("home-how")}
       </section>
 
       {resumable.length > 0 && (
@@ -185,6 +183,7 @@ export function HomeView({ state, connected, send, onBrief, onWarmup, onPresets 
               />
             ))}
           </ol>
+          {noteFrom("home-resume")}
         </section>
       )}
 
@@ -439,12 +438,61 @@ function useSections(ids: string[]) {
   return { pastHero, active };
 }
 
-/** A hand-drawn arrow curling down the margin, from a note to what is below. */
-function MarginArrow() {
+/** Where a jump note starts, above the end of its section. */
+const NOTE_LIFT = 140;
+
+/**
+ * How far each jump's arrow reaches: from where its note starts to its target's top, measured
+ * again whenever the page's size changes (sections grow, fonts load, the window resizes).
+ */
+function useReach(jumps: { from: string; id: string }[]): Record<string, number> {
+  const [reach, setReach] = useState<Record<string, number>>({});
+  const key = jumps.map((j) => `${j.from}>${j.id}`).join(" ");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the jumps are compared through key
+  useLayoutEffect(() => {
+    const measure = () => {
+      const next: Record<string, number> = {};
+      for (const j of jumps) {
+        const from = document.getElementById(j.from)?.getBoundingClientRect();
+        const to = document.getElementById(j.id)?.getBoundingClientRect();
+        if (from && to) next[j.id] = Math.max(120, Math.round(to.top - (from.bottom - NOTE_LIFT)));
+      }
+      setReach((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(document.body);
+    return () => observer.disconnect();
+  }, [key]);
+  return reach;
+}
+
+/** A pencil note in the left margin, with an arrow that lands on the next section's title. */
+function JumpNote({
+  text,
+  reach,
+  onJump,
+}: {
+  text: string;
+  reach: number | undefined;
+  onJump: () => void;
+}) {
   return (
-    <svg className="margin-arrow" viewBox="0 0 44 230" aria-hidden="true">
-      <path d="M34 4 C 10 30, 4 110, 12 214" />
-      <path d="M4 200 L12 216 L24 204" />
-    </svg>
+    <button
+      type="button"
+      className="hand jump-note"
+      style={reach ? { height: reach, top: `calc(100% - ${NOTE_LIFT}px)` } : undefined}
+      onClick={onJump}
+    >
+      <span className="jump-note-text">{text}</span>
+      <span className="jump-arrow" aria-hidden="true">
+        <svg className="jump-line" viewBox="0 0 30 100" preserveAspectRatio="none">
+          <path d="M26 0 C 6 14, 4 62, 14 100" />
+        </svg>
+        <svg className="jump-head" viewBox="0 0 20 14">
+          <path d="M3 2 L10 12 L17 2" />
+        </svg>
+      </span>
+    </button>
   );
 }

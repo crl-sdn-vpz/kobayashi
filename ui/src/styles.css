@@ -2276,86 +2276,89 @@ html {
 .home section {
   scroll-margin-top: 84px;
 }
-/* Notes in the page margin, tilted like a pencil annotation, with an arrow into what is below. */
-.home-hero {
+/* Jump notes: pencil notes in the left margin, each from the end of a section to the next one. */
+.home-hero,
+.home-how,
+.home-resume,
+.home-stubs {
   position: relative;
 }
-.margin-note {
+.jump-note {
   position: absolute;
-  top: calc(100% - 150px);
+  left: -84px;
   display: flex;
-  align-items: flex-start;
-  gap: 2px;
+  align-items: stretch;
+  gap: 4px;
   padding: 0;
   border: 0;
   background: transparent;
   color: var(--primary);
   font-size: 22px;
+  rotate: -2deg;
 }
-.margin-note[data-side="left"] {
-  left: -86px;
-  rotate: -4deg;
+.jump-note:hover {
+  color: var(--red);
 }
-.margin-note[data-side="right"] {
-  right: -86px;
-  rotate: 4deg;
-  flex-direction: row-reverse;
-}
-.margin-note-text {
+.jump-note-text {
   writing-mode: vertical-rl;
   rotate: 180deg;
   white-space: nowrap;
-  padding-top: 24px;
+  align-self: flex-start;
+  padding-bottom: 18px;
 }
-.margin-note:hover {
-  color: var(--red);
-}
-.margin-arrow {
+.jump-arrow {
   width: 30px;
-  height: 230px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  animation: nudge 2.6s ease-in-out infinite;
+}
+.jump-arrow svg {
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-  animation: nudge 2.6s ease-in-out infinite;
 }
-.margin-note[data-side="right"] .margin-arrow {
-  scale: -1 1;
+.jump-line {
+  flex: 1;
+  width: 30px;
+}
+.jump-line path {
+  vector-effect: non-scaling-stroke;
+}
+.jump-head {
+  width: 20px;
+  height: 14px;
+  margin: -2px 0 0 4px;
 }
 @keyframes nudge {
   50% {
-    transform: translateY(6px);
+    transform: translateY(5px);
   }
 }
-/* Without a margin wide enough, the notes sit under the welcome, tilted, arrow first. */
+/* Without a margin wide enough, a note sits on its own line at its section's end. */
 @media (max-width: 1399px) {
-  .margin-note {
+  .jump-note {
     position: static;
-    flex: 0 0 100%;
-    margin-top: -64px;
-    align-items: center;
-  }
-  .margin-note[data-side] {
+    height: auto !important;
+    align-self: flex-start;
     rotate: -1.5deg;
   }
-  .margin-note + .margin-note {
-    margin-top: -44px;
+  .home-hero > .jump-note {
+    flex: 0 0 100%;
+    margin-top: -64px;
   }
-  .margin-note[data-side] {
-    flex-direction: row;
-    justify-content: flex-start;
-  }
-  .margin-note-text {
+  .jump-note-text {
     writing-mode: horizontal-tb;
     rotate: none;
     padding: 0;
   }
-  .margin-arrow {
-    display: none;
-  }
-  .margin-note-text::before {
+  .jump-note-text::before {
     content: "↓ ";
+  }
+  .jump-arrow {
+    display: none;
   }
 }
 .home-contents {
