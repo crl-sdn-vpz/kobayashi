@@ -1,4 +1,4 @@
-import { sessionIdSchema } from "@kobayashi/protocol";
+import { NUDGE_AFTER_MS, problemSchema, sessionIdSchema } from "@kobayashi/protocol";
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import { RoundRun } from "../engine/round-run.ts";
@@ -12,7 +12,7 @@ export function registerRoundStart(server: McpServer, deps: ToolDeps): void {
     {
       title: "Start round",
       description:
-        "Start a planned round: the server starts its timer, shows the round in the simulator page (voice mode) and logs everything from here. Then loop say -> listen until time_up, ended_by_user or the round is complete, and finish with round_end.",
+        "Start a planned round: the server starts its timer, shows the round in the simulator page (voice mode) and logs everything from here. Coding rounds need `problem`: the page shows it beside the editor. Then loop say -> listen until time_up, ended_by_user or the round is complete, and finish with round_end.",
       inputSchema: z.object({
         sessionId: sessionIdSchema,
         round: roundNumberSchema,
@@ -20,9 +20,12 @@ export function registerRoundStart(server: McpServer, deps: ToolDeps): void {
           .enum(["voice", "text"])
           .default("voice")
           .describe("voice: in the simulator page; text: in this chat, when the user asked for it"),
+        problem: problemSchema
+          .optional()
+          .describe("Coding rounds only (required there): the problem the candidate solves"),
       }),
     },
-    ({ sessionId, round, mode }) =>
+    ({ sessionId, round, mode, problem }) =>
       respond(async () => {
         const plan = store.plan(sessionId);
         const planned = plan?.rounds[round - 1];
@@ -33,6 +36,10 @@ export function registerRoundStart(server: McpServer, deps: ToolDeps): void {
         if (store.roundStates(sessionId)[round - 1] === "done") {
           throw new KobayashiError(`round ${round} already has a verdict`);
         }
+        if (planned.type === "coding" && !problem)
+          throw new KobayashiError("coding rounds need `problem`: what the candidate will build");
+        if (planned.type === "coding" && mode === "text")
+          throw new KobayashiError("coding rounds need the simulator page's editor (voice mode)");
         rounds.ensureIdle();
         const pageInfo = mode === "voice" ? await ensurePage(page) : null;
         const run = new RoundRun(
@@ -40,6 +47,9 @@ export function registerRoundStart(server: McpServer, deps: ToolDeps): void {
             clock,
             durationMs: planned.minutes * 60_000,
             log: (event, elapsedMs) => store.appendEvent(sessionId, round, { ...event, elapsedMs }),
+            ...(planned.type === "coding" && problem
+              ? { coding: { problem, nudgeAfterMs: NUDGE_AFTER_MS } }
+              : {}),
           },
           planned.type,
           planned.minutes,
@@ -53,6 +63,7 @@ export function registerRoundStart(server: McpServer, deps: ToolDeps): void {
           remainingSeconds: run.remainingSeconds(),
           mode,
           pace: store.briefing(sessionId)?.pace ?? "relaxed",
+          ...(planned.type === "coding" ? { nudgeAfterMinutes: NUDGE_AFTER_MS / 60_000 } : {}),
           ...(store.session(sessionId).repeatQuestions
             ? { previousQuestions: store.previousQuestions(sessionId, round) }
             : {}),

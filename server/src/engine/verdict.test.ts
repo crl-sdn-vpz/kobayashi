@@ -90,6 +90,36 @@ describe("checkVerdict", () => {
     assert.match(checkVerdict(round, events, v).join(), /quote not found/);
   });
 
+  it("takes quotes from checkpoint explanations and the candidate's code", () => {
+    const coding: StoredEvent[] = [
+      {
+        seq: 1,
+        t,
+        elapsedMs: 0,
+        type: "checkpoint",
+        text: "I drop old timestamps first.",
+        code: "q.popleft()",
+      },
+      {
+        seq: 2,
+        t,
+        elapsedMs: 9,
+        type: "final_code",
+        code: "if len(q) >= self.limit:\n    return False",
+      },
+    ];
+    for (const quote of ["drop old timestamps", "q.popleft()", "return False"]) {
+      const base = verdict();
+      const v = {
+        ...base,
+        signals: base.signals.map((x) =>
+          x.id === "caching" ? { ...x, evidence: [{ quote }] } : x,
+        ),
+      };
+      assert.deepEqual(checkVerdict(round, coding, v), [], quote);
+    }
+  });
+
   it("requires REJECTED when a must-have is unmet", () => {
     const v = verdict();
     v.signals[0] = {

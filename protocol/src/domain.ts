@@ -16,7 +16,52 @@ export const ROUND_TYPES = [
 ] as const;
 export type RoundType = (typeof ROUND_TYPES)[number];
 /** Round types the simulator can run today: each needs a playbook in skills/kobayashi/rounds/. */
-export const RUNNABLE_ROUND_TYPES: readonly RoundType[] = ["questionnaire"];
+export const RUNNABLE_ROUND_TYPES: readonly RoundType[] = ["questionnaire", "coding"];
+
+/** Languages the coding round's editor highlights (Monaco language ids). */
+export const CODE_LANGUAGES = [
+  "python",
+  "typescript",
+  "javascript",
+  "java",
+  "go",
+  "cpp",
+  "csharp",
+  "rust",
+  "kotlin",
+  "swift",
+  "ruby",
+  "php",
+] as const;
+export type CodeLanguage = (typeof CODE_LANGUAGES)[number];
+
+/** Coding rounds: the interviewer asks for a checkpoint after this long without one. */
+export const NUDGE_AFTER_MS = 10 * 60_000;
+
+export const problemSchema = z.object({
+  title: z.string().min(1).max(200),
+  statement: z.string().min(1).max(4000).describe("The task as the interviewer would state it"),
+  requirements: z
+    .array(z.string().min(1).max(500))
+    .max(20)
+    .default([])
+    .describe("Short bullet points: inputs, outputs, constraints"),
+  language: z
+    .enum(CODE_LANGUAGES)
+    .describe("Starting language; the candidate can switch in the editor"),
+  starterCode: z
+    .string()
+    .max(20_000)
+    .optional()
+    .describe("Signature or skeleton to start from; omit for an empty editor"),
+});
+export type Problem = z.infer<typeof problemSchema>;
+
+/** Lines the candidate selected for a checkpoint, 1-based and inclusive. */
+export const lineRangeSchema = z
+  .object({ startLine: z.number().int().min(1), endLine: z.number().int().min(1) })
+  .refine((r) => r.endLine >= r.startLine, { message: "endLine before startLine" });
+export type LineRange = z.infer<typeof lineRangeSchema>;
 
 export const linkSchema = z.object({
   title: z.string().min(1).optional(),

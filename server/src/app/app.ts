@@ -165,6 +165,29 @@ export class App {
         }
         return;
       }
+      case "code_update": {
+        const active = rounds.current();
+        if (!active) throw new KobayashiError("no round is running");
+        active.run.updateCode(message.code, message.language);
+        return;
+      }
+      case "checkpoint": {
+        const active = rounds.current();
+        if (!active) throw new KobayashiError("no round is running");
+        active.run.checkpoint(
+          {
+            text: message.text,
+            source: "speech",
+            alternatives: message.alternatives,
+            speakingMs: message.speakingMs,
+          },
+          message.code,
+          message.language,
+          message.selection,
+        );
+        this.publish();
+        return;
+      }
       case "no_start": {
         const active = rounds.current();
         if (!active) throw new KobayashiError("no round is running");
@@ -256,6 +279,7 @@ export class App {
       questions: transcript.filter((t) => t.kind === "question").length,
       vocabulary: planned.vocabulary ?? [],
       transcript,
+      coding: active.run.codingState(),
     };
   }
 
@@ -292,6 +316,20 @@ function toTranscript(event: StoredEvent): TranscriptEntry[] {
         elapsedMs: event.elapsedMs,
         ...(speakingMs ? { speakingMs } : {}),
         ...(startDelayMs !== undefined ? { startDelayMs } : {}),
+      },
+    ];
+  }
+  if (event.type === "checkpoint" && typeof event.text === "string") {
+    const selection = event.selection as TranscriptEntry["checkpoint"];
+    return [
+      {
+        speaker: "candidate",
+        text: event.text,
+        elapsedMs: event.elapsedMs,
+        checkpoint: selection ?? null,
+        ...(typeof event.speakingMs === "number" && event.speakingMs
+          ? { speakingMs: event.speakingMs }
+          : {}),
       },
     ];
   }

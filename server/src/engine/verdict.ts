@@ -31,9 +31,15 @@ export function checkVerdict(
   const problems: string[] = [];
   const planned = new Map(round.signals.map((s) => [s.id, s]));
   const seen = new Set<string>();
+  // What the candidate said (answers and checkpoint explanations) and, in coding rounds, wrote.
   const answers = events
-    .filter((e) => e.type === "answer" && typeof e.text === "string")
-    .map((e) => normalize(String(e.text)));
+    .flatMap((e) => {
+      if ((e.type === "answer" || e.type === "checkpoint") && typeof e.text === "string") {
+        return typeof e.code === "string" ? [e.text, e.code] : [e.text];
+      }
+      return e.type === "final_code" && typeof e.code === "string" ? [e.code] : [];
+    })
+    .map((text) => normalize(text));
 
   for (const result of input.signals) {
     if (!planned.has(result.id)) problems.push(`unknown signal "${result.id}"`);
@@ -44,7 +50,7 @@ export function checkVerdict(
     for (const { quote } of result.evidence) {
       if (!answers.some((answer) => quoteAppearsIn(quote, answer))) {
         problems.push(
-          `signal "${result.id}": quote not found in the candidate's answers: "${quote}"`,
+          `signal "${result.id}": quote not found in the candidate's answers or code: "${quote}"`,
         );
       }
     }

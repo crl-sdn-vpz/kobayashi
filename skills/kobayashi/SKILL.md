@@ -72,8 +72,8 @@ for the role and seniority. For `plan_save`:
 - Each round: type, title, minutes, focus, signals as `rubrics.md` describes, and `vocabulary`:
   10–30 technical terms the candidate is likely to say (names of tools, patterns, algorithms).
   The page uses them to help speech recognition.
-- Only round types with a playbook in `rounds/` can be run now: `questionnaire`. Keep other rounds
-  if the real loop has them; the page marks them "not available yet".
+- Only round types with a playbook in `rounds/` can be run now: `questionnaire` and `coding`. Keep
+  other rounds if the real loop has them; the page marks them "not available yet".
 
 ## A round (voice)
 
@@ -92,6 +92,10 @@ After `round_start` and the opening `say`, loop:
   Hesitation is never a signal by itself; if it was a pattern, mention it in the debrief.
 - Answers carry `startDelayMs`, how long after the question the candidate began. Do not comment
   on it during the round.
+- Coding rounds (`rounds/coding.md`): `round_start` needs `problem`, and `listen` also returns
+  `checkpoint` (the candidate's explanation, the selected lines and the diff since the last one)
+  and `nudge_due` (10 minutes without a checkpoint: ask for one). `problem_set` changes the
+  requirements mid-round. `time_up` and `ended_by_user` carry `finalCode` for the final review.
 - `time_up`: `say` one short closing line, then `round_end` with `endedBy: "time_up"`.
 - `ended_by_user`: `say` a brief acknowledgement, then `round_end` with `endedBy: "candidate"`.
 - After `time_up` or `ended_by_user`, never call `listen` again for that round: the clock has
@@ -101,12 +105,14 @@ After `round_start` and the opening `say`, loop:
 `strongAnswer` and `practiceAdvice` as `feedback.md` describes; the page shows the debrief. If the server refuses the verdict, fix exactly
 what it lists (usually a quote that is not verbatim) and call it again. Then one line in the chat
 ("Round 1: REJECTED. The debrief is in the simulator.") and `listen`.
-A round with a verdict is final: retrying it is not available yet, so never offer or suggest a retry.
+A round with a verdict is final. Practising it again is the user's choice in the page: never offer
+or suggest it.
 
 ## Text mode (only when the user asks to stay in the terminal)
 
 Collect the briefing in the chat and call `session_create`. Present the plan in the chat and, once
-accepted, `plan_save` it as `accepted`. Start rounds with `round_start` `mode: "text"`. After each
+accepted, `plan_save` it as `accepted`. Start rounds with `round_start` `mode: "text"` (coding rounds need the page's editor: say so and
+skip them in text mode). After each
 `say`, show the line as `**INTERVIEWER:** <line>` under a status line such as
 `ROUND 1 · QUESTIONNAIRE · 14 MIN LEFT` (from `remainingSeconds`, in whole minutes rounded up), and
 end your turn. The user's next message is the answer: pass it verbatim as `listen`'s `answer`.

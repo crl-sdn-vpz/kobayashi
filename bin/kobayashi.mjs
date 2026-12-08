@@ -10,6 +10,7 @@ import { createServer } from "node:net";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import { claudeAiEnv, loginProblem } from "./claude-login.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const TOOLS = [
@@ -21,9 +22,6 @@ const TOOLS = [
   "ToolSearch",
 ];
 const PROMPT = "Start a Kobayashi session in app mode.";
-// Claude Code warns about claude.ai connectors when another auth source is set. Kobayashi uses no
-// connectors, so the line is noise here; the billing note below says what matters.
-const IRRELEVANT_STDERR = /claude\.ai connectors are disabled/;
 
 for (const built of ["server/dist/kobayashi.mjs", "ui/dist/index.html"]) {
   if (!existsSync(join(root, built))) {
@@ -37,12 +35,18 @@ const token = randomBytes(16).toString("hex");
 const url = `http://localhost:${port}/?t=${token}`;
 
 console.log("Kobayashi");
-if (process.env.ANTHROPIC_API_KEY) {
-  console.log(
-    "Note: ANTHROPIC_API_KEY is set, so Claude Code uses that key (API billing) instead of your\n" +
-      "claude.ai login. Unset it before running kobayashi to use your plan instead.",
-  );
+// Always the claude.ai login: an API key in this shell is not passed on, so it is never billed.
+const { env: claudeEnv, ignored } = claudeAiEnv();
+const loginIssue = loginProblem(claudeEnv);
+if (loginIssue) {
+  console.error(`kobayashi: ${loginIssue}`);
+  process.exit(1);
 }
+console.log(
+  ignored.length
+    ? `Using your claude.ai login (${ignored.join(" and ")} is set in this shell and ignored).`
+    : "Using your claude.ai login.",
+);
 
 const status = progress();
 status.start("Starting Claude Code and the simulator");
@@ -61,7 +65,7 @@ const claude = spawn(
   ],
   {
     env: {
-      ...process.env,
+      ...claudeEnv,
       KOBAYASHI_APP: "1",
       KOBAYASHI_UI_PORT: String(port),
       KOBAYASHI_UI_TOKEN: token,
@@ -76,7 +80,7 @@ claude.on("error", (error) => {
 claude.stdin.end(PROMPT);
 
 createInterface({ input: claude.stderr }).on("line", (line) => {
-  if (line.trim() && !IRRELEVANT_STDERR.test(line)) status.print(line);
+  if (line.trim()) status.print(line);
 });
 
 let claudeSpoke = false;

@@ -30,7 +30,9 @@ of truth for scope and decisions; read it before starting a milestone. Spike fin
 - Two ways to run (docs/adr/0003): `kobayashi` (installed by `just install` as a link in
   ~/.local/bin; same as `just run` / `bin/kobayashi.mjs`) is app mode (Claude Code headless
   with `-p`, the page only; ending the session stops Claude and the server); `just play` is an
-  interactive Claude Code session (ending the session leaves Claude running). The MCP server exits
+  interactive Claude Code session (ending the session leaves Claude running). Both always run on
+  the claude.ai login, never an API key: they drop `ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN`
+  and stop if Claude Code is not logged in (`bin/claude-login.mjs`). Test runs go through them too. The MCP server exits
   when its stdin closes and tells the page (`shutdown`).
 - Timing uses a monotonic clock (`performance.now()`); `Date` is for log timestamps only.
 - Biome for format and lint (not Markdown), `tsc` for typechecking, `node --test` for tests.
