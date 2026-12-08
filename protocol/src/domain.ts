@@ -386,10 +386,17 @@ export const sourcePathSchema = z
   )
   .refine((p) => CHALLENGE_SOURCE_EXTENSIONS.some((ext) => p.endsWith(ext)), {
     message: `only ${CHALLENGE_SOURCE_EXTENSIONS.join(", ")} files`,
-  })
-  .refine((p) => p !== "src/main.tsx", { message: "src/main.tsx belongs to the base project" });
-export const challengeSourceFileSchema = z.object({
+  });
+/** A file of the candidate's project. */
+export const projectFileSchema = z.object({
   path: sourcePathSchema,
+  content: z.string().max(50_000),
+});
+/** A file Claude writes for a problem: never the base project's entry point. */
+export const challengeSourceFileSchema = z.object({
+  path: sourcePathSchema.refine((p) => p !== "src/main.tsx", {
+    message: "src/main.tsx belongs to the base project",
+  }),
   content: z.string().max(50_000),
 });
 export const challengeTestFileSchema = z.object({
@@ -457,7 +464,7 @@ export const REQUIREMENT_LABEL = /^R(\d+):\s/;
 /** A runnable round's project, as the candidate edits it: at most this many files under src/. */
 export const PROJECT_MAX_FILES = 30;
 export const projectFilesSchema = z
-  .array(challengeSourceFileSchema)
+  .array(projectFileSchema)
   .min(1)
   .max(PROJECT_MAX_FILES)
   .refine((files) => new Set(files.map((f) => f.path)).size === files.length, {
@@ -466,4 +473,4 @@ export const projectFilesSchema = z
   .refine((files) => JSON.stringify(files).length <= CHALLENGE_MAX_BYTES, {
     message: `the project must stay under ${CHALLENGE_MAX_BYTES / 1000} KB`,
   });
-export type ProjectFile = z.infer<typeof challengeSourceFileSchema>;
+export type ProjectFile = z.infer<typeof projectFileSchema>;
