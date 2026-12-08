@@ -19,7 +19,7 @@ export type RoundType = (typeof ROUND_TYPES)[number];
 export const RUNNABLE_ROUND_TYPES: readonly RoundType[] = ["questionnaire", "coding", "whiteboard"];
 
 /** Stacks a coding round's problem can be written for, so its code runs (docs/adr/0004). */
-export const CHALLENGE_STACKS = ["react", "typescript"] as const;
+export const CHALLENGE_STACKS = ["react", "typescript", "express"] as const;
 export type ChallengeStack = (typeof CHALLENGE_STACKS)[number];
 /**
  * What Run does in each stack: build the app into the live preview, or run src/main.ts and show
@@ -28,6 +28,7 @@ export type ChallengeStack = (typeof CHALLENGE_STACKS)[number];
 export const STACK_RUN: Record<ChallengeStack, "preview" | "script"> = {
   react: "preview",
   typescript: "script",
+  express: "script",
 };
 
 /** Languages the coding round's editor highlights (Monaco language ids). */

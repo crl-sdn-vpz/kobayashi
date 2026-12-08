@@ -123,7 +123,7 @@ export const strings = {
     start: "Start round →",
     upNext: "UP NEXT",
     notAvailable: "NOT AVAILABLE YET",
-    stacks: { react: "React", typescript: "TypeScript" },
+    stacks: { react: "React", typescript: "TypeScript", express: "Express" },
     challenge: {
       preparing: "PREPARING THE PROBLEM…",
       ready: "PROBLEM READY",

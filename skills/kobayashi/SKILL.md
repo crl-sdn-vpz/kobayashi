@@ -75,7 +75,7 @@ for the role and seniority. For `plan_save`:
   The page uses them to help speech recognition.
 - Coding rounds get a `stack` when their code should run and be tested (`challenges.md`):
   `react` for frontend UI work, `typescript` for logic in TypeScript or JavaScript (functions,
-  classes, data structures). Other coding rounds (other languages, for now) have no `stack` and
+  classes, data structures), `express` for Node backend work (HTTP APIs). Other coding rounds (other languages, for now) have no `stack` and
   work by reading and tracing.
 - Only round types with a playbook in `rounds/` can be run now: `questionnaire`, `coding` and
   `whiteboard`. Keep

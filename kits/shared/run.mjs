@@ -16,6 +16,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
 } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
@@ -176,6 +177,8 @@ async function runTests() {
   const run = await runNode([
     "--test",
     "--test-isolation=none",
+    // A failing test may leave a server open; the run still ends when the tests do.
+    "--test-force-exit",
     "--test-timeout=10000",
     `--test-reporter=${join(SHARED, "reporter.mjs")}`,
     "--test-reporter-destination=stdout",
@@ -210,6 +213,9 @@ async function runScript(file) {
 const started = performance.now();
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
+// Packages left out of the bundle (express) resolve from the bundle's folder upwards.
+if ((config.external ?? []).length && existsSync(kitModules))
+  symlinkSync(kitModules, join(out, "node_modules"), "dir");
 const result = values.script ? await runScript(values.script) : await runTests();
 result.ms = Math.round(performance.now() - started);
 process.stdout.write(`${JSON.stringify(result)}\n`);

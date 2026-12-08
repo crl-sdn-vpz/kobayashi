@@ -87,7 +87,7 @@ not hold, the fallback becomes a larger hand-written library.
 | --- | --- | --- |
 | `typescript` (logic, classes, types; JavaScript is valid TypeScript) | Local Node process; Run executes `src/main.ts` and shows its output | `node:test` and `node:assert` |
 | `react` (TypeScript, Vite-style project; React only) | Preview: bundled by the kit, served to a sandboxed frame with no network; `fetch` answered by the mock API inside the frame | Testing Library on jsdom in a local Node process |
-| `node` (TypeScript, Express) | Local Node process (Node 24 runs `.ts` directly) | `node --test`, calling the candidate's server over HTTP on a free local port |
+| `express` (TypeScript, Express 5) | Local Node process; Run executes `src/main.ts`, which starts the app and sends requests | `node:test`, calling the app over HTTP on a free local port; `startMock` for upstream services |
 | `python` (FastAPI) | Local Python process from a Kobayashi-managed environment | `pytest` with FastAPI's test client |
 
 Python needs a one-time setup (an environment with pinned packages, which downloads them once);

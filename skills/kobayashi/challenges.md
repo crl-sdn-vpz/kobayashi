@@ -9,12 +9,14 @@ each has `challenge.json`, `files/`, `tests/`, `solution/` and maybe `mock/api.j
 | --- | --- | --- |
 | `react` | A UI: components, data fetching, forms, state | `../../challenges/examples/react-paginated-users/` |
 | `typescript` | Logic without a UI: functions, classes, data structures, types (also for JavaScript roles: plain JavaScript is valid TypeScript) | `../../challenges/examples/typescript-rate-limiter/` |
+| `express` | A Node backend: HTTP endpoints, validation, errors, calling other services | `../../challenges/examples/express-bookmarks/` |
 
 ## Choosing the problem
 
 - Fit the round: its focus and signals, the seniority, the minutes. A 45-minute mid-level round
-  is one component with 4–6 requirements that a prepared candidate finishes in about 30 minutes.
-  Senior rounds add edge cases (races, cancellation, errors), not more screens.
+  is one component or module with 4–6 requirements that a prepared candidate finishes in about
+  30 minutes. Never more than 6 requirements: senior rounds go deeper on the same size (races,
+  cancellation, errors), not wider. Anything more is the spoken part 2, revealed in the round.
 - Fit the company: if the research or the briefing names what they ask ("a data table with
   sorting", "an autocomplete"), use it. Give it their product's flavour (their domain's nouns),
   never their confidential material.
@@ -31,9 +33,12 @@ each has `challenge.json`, `files/`, `tests/`, `solution/` and maybe `mock/api.j
   - `typescript`: put the code under test in its own file (`src/rate-limiter.ts`) with the
     signatures the tests import. `src/main.ts` is the candidate's scratch file, run by the Run
     button: you may give it a short usage example that prints something.
+  - `express`: `src/app.ts` exports `app` (an Express 5 app with `express.json()`), never
+    listening by itself; data lives in memory. Give `src/main.ts` too: it starts the app on port
+    0, sends a request or two with `fetch` and prints the answers (see the example).
 - `solution`: files laid over the starting files that pass every test. Write it as a strong
   candidate would, simply.
-- `mock` (`react` only): the HTTP API that `fetch` reaches in tests: `{ "routes": [{ "method", "path",
+- `mock` (`react` only): the HTTP API that `fetch` reaches in tests and the preview: `{ "routes": [{ "method", "path",
   "query", "status", "body", "delayMs" }] }`. Paths may have `:params`; `query` only matches
   requests with those values; a small `delayMs` (20) lets tests see loading states. Unmatched
   requests get a 404.
@@ -67,6 +72,13 @@ test("R2: shows Loading… until the page arrives", async () => {
 - `typescript` tests import from `node:test` and `node:assert/strict` only, and call the code
   directly. Pass time in as a parameter (`allow(client, now)`) rather than reading the clock, so
   tests are exact; avoid real timers.
+- `express` tests start the app with `listen(app)` from `kobayashi/test` (`{ url, close }`; close
+  it in `after`) and call it with `fetch`. For code that calls another service, `startMock(routes)`
+  starts a local upstream with the same route shape as `mock` (`{ url, requests, setRoutes,
+  close }`); the problem then says how the app learns the upstream's URL (e.g. a
+  `createApp({ upstreamUrl })` factory instead of a plain `app`). Tests in one file share the
+  app's in-memory state and run in order: write them so each builds on the last, or create a
+  fresh app per test with a factory.
 - `react` tests may also use `@testing-library/react`, `@testing-library/user-event` and
   `kobayashi/test`: `mockRequests()` (requests made in this test: `method`,
   `path`, `query`, parsed `body`) and `setMockRoutes(routes)` (other answers for this test only,

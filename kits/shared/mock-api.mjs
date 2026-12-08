@@ -1,5 +1,5 @@
-// The mock HTTP API a challenge's code reaches through fetch: in tests (setup-dom.mjs) and in the
-// page's live preview (preview-entry.mjs). `mock` holds the routes and records the requests.
+// The mock HTTP API a challenge reaches: through fetch in React tests (setup-dom.mjs) and the
+// live preview (preview-entry.mjs), and as a local upstream server in Express tests (kit.mjs).
 
 function matchPath(pattern, path) {
   const want = pattern.split("/").filter(Boolean);

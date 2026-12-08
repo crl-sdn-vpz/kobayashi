@@ -321,3 +321,99 @@ describe("the TypeScript kit", () => {
     assert.notEqual(reading.exitCode, 0);
   });
 });
+
+describe("the Express kit", () => {
+  const expressExample = readChallenge(join(EXAMPLES_DIR, "express-bookmarks"));
+  const expressKit = join(KITS_DIR, "express");
+  const challenges = new Challenges({
+    store: new SessionStore(home),
+    kitsDir: KITS_DIR,
+    examplesDir: EXAMPLES_DIR,
+  });
+
+  it("accepts the built-in example: the solution passes, the starter fails", {
+    timeout: 120_000,
+  }, async () => {
+    const work = mkdtempSync(join(tmpdir(), "kobayashi-check-"));
+    try {
+      const check = await checkChallenge(expressExample, expressKit, work, kitRunner(expressKit));
+      assert.deepEqual(check.failures, []);
+      assert.equal(check.summary.hiddenTests, 5);
+      assert.equal(check.summary.hiddenPassingAtStart, 0);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+
+  it("gives tests a mock upstream service", { timeout: 120_000 }, async () => {
+    const proxy: Challenge = {
+      title: "Price proxy",
+      statement: "Proxy prices from the upstream.",
+      requirements: ["GET /price/:sku answers the upstream's price, or 502 if it fails."],
+      stack: "express",
+      files: [
+        {
+          path: "src/app.ts",
+          content:
+            'import express from "express";\nexport function createApp(_opts: { upstreamUrl: string }) {\n  return express();\n}\n',
+        },
+      ],
+      solution: [
+        {
+          path: "src/app.ts",
+          content: `import express from "express";
+export function createApp({ upstreamUrl }: { upstreamUrl: string }) {
+  const app = express();
+  app.get("/price/:sku", async (req, res) => {
+    const up = await fetch(\`\${upstreamUrl}/prices/\${req.params.sku}\`);
+    if (!up.ok) return void res.status(502).json({ error: "upstream failed" });
+    res.json(await up.json());
+  });
+  return app;
+}
+`,
+        },
+      ],
+      visibleTests: [
+        {
+          name: "price.test.ts",
+          content: `import assert from "node:assert/strict";
+import { test } from "node:test";
+import { listen, startMock } from "kobayashi/test";
+import { createApp } from "../../src/app";
+
+test("R1: answers the upstream's price", async () => {
+  const upstream = await startMock([{ path: "/prices/:sku", body: { price: 9.5 } }]);
+  const server = await listen(createApp({ upstreamUrl: upstream.url }));
+  const res = await fetch(\`\${server.url}/price/abc\`);
+  assert.deepEqual(await res.json(), { price: 9.5 });
+  assert.deepEqual(upstream.requests.map((r) => r.path), ["/prices/abc"]);
+  upstream.setRoutes([{ path: "/prices/:sku", status: 500 }]);
+  assert.equal((await fetch(\`\${server.url}/price/abc\`)).status, 502);
+  await server.close();
+  await upstream.close();
+});
+`,
+        },
+      ],
+      hiddenTests: [],
+    };
+    proxy.hiddenTests = proxy.visibleTests.map((t) => ({ ...t, name: "hidden.test.ts" }));
+    const work = mkdtempSync(join(tmpdir(), "kobayashi-check-"));
+    try {
+      const check = await checkChallenge(proxy, expressKit, work, kitRunner(expressKit));
+      assert.deepEqual(check.failures, []);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+
+  it("runs the scratch file against the candidate's app", { timeout: 120_000 }, async () => {
+    const files = challenges.startingFiles(expressExample);
+    const solved = files.map((f) => expressExample.solution.find((s) => s.path === f.path) ?? f);
+    const run = await challenges.runScript(expressExample, solved);
+    assert.equal(run.exitCode, 0, run.output);
+    assert.match(run.output, /^POST \/bookmarks 201 \{"id":1/m);
+    assert.match(run.output, /^GET \/bookmarks 200 \[\{"id":1/m);
+  });
+});

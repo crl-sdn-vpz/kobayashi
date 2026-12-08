@@ -1,0 +1,4 @@
+{
+  "alias": { "kobayashi/test": "runner/kit.mjs" },
+  "external": ["express"]
+}

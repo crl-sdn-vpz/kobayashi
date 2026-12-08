@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach } from "node:test";
 import { JSDOM } from "jsdom";
-import { createMockFetch } from "./mock-api.mjs";
+import { createMockFetch } from "../../shared/mock-api.mjs";
 
 const dom = new JSDOM("<!doctype html><html><head></head><body></body></html>", {
   url: "http://localhost/",
