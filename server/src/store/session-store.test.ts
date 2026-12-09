@@ -26,6 +26,17 @@ const plan: Plan = {
 };
 
 describe("SessionStore", () => {
+  it("never gives two sessions the same id", () => {
+    const suffixes = ["beef", "beef", "cafe"];
+    const sameDay = new SessionStore(home, fixedNow, () => suffixes.shift() ?? "0000");
+    const briefing = { role: "Data Engineer", seniority: "mid" };
+    const first = sameDay.create(briefing);
+    const second = sameDay.create(briefing);
+    assert.equal(first.id, "2026-12-08-data-engineer-beef");
+    assert.equal(second.id, "2026-12-08-data-engineer-cafe");
+    assert.equal(sameDay.session(first.id).id, first.id);
+  });
+
   it("creates a session with its briefing and links", () => {
     const s = store.create({
       role: "Backend Engineer",

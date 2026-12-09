@@ -38,6 +38,8 @@ export interface Source {
   url: string;
 }
 
+const ID_ATTEMPTS = 20;
+
 /**
  * Plain-file storage under `<home>/sessions/<id>/` (KICKOFF.md "Session files").
  * `rounds/<n>/events.jsonl` is append-only and is the source of truth for a round.
@@ -45,10 +47,16 @@ export interface Source {
 export class SessionStore {
   readonly #sessionsDir: string;
   readonly #now: () => Date;
+  readonly #suffix: () => string;
 
-  constructor(home: string, now: () => Date = () => new Date()) {
+  constructor(
+    home: string,
+    now: () => Date = () => new Date(),
+    suffix: () => string = () => randomBytes(2).toString("hex"),
+  ) {
     this.#sessionsDir = join(home, "sessions");
     this.#now = now;
+    this.#suffix = suffix;
   }
 
   /**
@@ -59,7 +67,7 @@ export class SessionStore {
     const original = copiedFrom ? this.session(copiedFrom) : null;
     const created = this.#now();
     const slug = slugify(briefing.company ?? briefing.role);
-    const id = `${created.toISOString().slice(0, 10)}-${slug}-${randomBytes(2).toString("hex")}`;
+    const id = this.#claimId(`${created.toISOString().slice(0, 10)}-${slug}`);
     const session: Session = {
       id,
       role: briefing.role,
@@ -72,7 +80,7 @@ export class SessionStore {
       archived: false,
     };
     const dir = this.#dir(id);
-    mkdirSync(join(dir, "resources"), { recursive: true });
+    mkdirSync(join(dir, "resources"));
     writeJson(join(dir, "session.json"), session);
     writeFileSync(join(dir, "briefing.md"), renderBriefing(briefing));
     writeJson(join(dir, "briefing.json"), briefing);
@@ -364,6 +372,24 @@ export class SessionStore {
     if (existsSync(path)) throw new KobayashiError(`round ${round} already has a verdict`);
     writeJson(path, verdict);
     return path;
+  }
+
+  /**
+   * A new session id: the prefix and a random suffix, with its folder created here. Creating the
+   * folder fails if it exists, so two sessions never share one; a taken id gets a new suffix.
+   */
+  #claimId(prefix: string): string {
+    mkdirSync(this.#sessionsDir, { recursive: true });
+    for (let attempt = 0; attempt < ID_ATTEMPTS; attempt++) {
+      const id = `${prefix}-${this.#suffix()}`;
+      try {
+        mkdirSync(this.#dir(id));
+        return id;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      }
+    }
+    throw new Error(`no free session id for ${prefix} after ${ID_ATTEMPTS} attempts`);
   }
 
   #dir(id: string): string {
