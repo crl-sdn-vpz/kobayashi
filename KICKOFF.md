@@ -199,6 +199,8 @@ step. Choose between committed builds on a release branch and a build on first r
 marketplace file so the repo works as its own marketplace. Measure a typical session's share of
 plan limits and state it in the README. Then, each with the user's OK: make the repo public,
 connect CLA Assistant, submit to Claude's plugin directory.
+Status (2026-12-10): release 0.7.0 is on the `release` branch. Pending: the usage measurement,
+which needs one full preset session run by the owner (token counts only, never prompt text).
 
 ### M8 — Claude Desktop
 Ship Kobayashi as a plugin with its local server, with the challenge kits. The directory no longer
