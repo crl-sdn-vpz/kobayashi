@@ -1,0 +1,1 @@
+async function e(){throw Error(`Mermaid import is not available in Kobayashi: draw the diagram instead.`)}export{e as parseMermaidToExcalidraw};
