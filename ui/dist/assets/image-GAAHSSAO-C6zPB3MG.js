@@ -1,1 +1,0 @@
-export{U as decodePngMetadata,H as encodePngMetadata}from"./Whiteboard-LX9eThtR.js";
