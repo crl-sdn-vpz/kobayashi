@@ -1,4 +1,8 @@
 {
-  "alias": { "kobayashi/test": "runner/kit.mjs" },
-  "external": ["express"]
+  "alias": {
+    "kobayashi/test": "runner/kit.mjs"
+  },
+  "external": ["express"],
+  "requires": "node_modules/express/package.json",
+  "approxMb": 16
 }

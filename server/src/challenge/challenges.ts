@@ -13,9 +13,9 @@ import { KobayashiError } from "../errors.ts";
 import type { SessionStore } from "../store/session-store.ts";
 import { type CheckResult, checkChallenge } from "./check.ts";
 import { readChallenge } from "./folder.ts";
+import { stackMissing } from "./kits.ts";
 import {
   buildCandidateProject,
-  kitMissing,
   kitPreview,
   kitRunner,
   kitScript,
@@ -174,7 +174,7 @@ export class Challenges {
 
   /** Why a stack's problems cannot run on this machine, or null if they can. */
   stackMissing(stack: ChallengeStack): string | null {
-    return kitMissing(join(this.#kitsDir, stack));
+    return stackMissing(this.#kitsDir, stack);
   }
 
   async save(sessionId: string, round: number, challenge: Challenge): Promise<SaveResult> {
@@ -190,8 +190,11 @@ export class Challenges {
       throw new KobayashiError(`round ${round} has already started; its problem cannot change`);
 
     const kitDir = join(this.#kitsDir, challenge.stack);
-    const missing = kitMissing(kitDir);
-    if (missing) throw new KobayashiError(missing);
+    const missing = stackMissing(this.#kitsDir, challenge.stack);
+    if (missing)
+      throw new KobayashiError(
+        `${missing}: the page asks the user to install it. Wait (listen) for kit_installed, then save this problem, or kit_skipped: the round runs without tests, so save none.`,
+      );
     const work = mkdtempSync(join(tmpdir(), "kobayashi-check-"));
     let check: CheckResult;
     try {

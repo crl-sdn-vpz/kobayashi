@@ -3,10 +3,11 @@
  * (the editor decides when to show them). Never errors or execution: an interview pad shows neither. Loaded
  * on demand by the coding round, so other views never download it. Everything is bundled: the
  * worker and the codicon font are served by the local server, nothing comes from a CDN.
+ * No TypeScript language service: its worker alone is 6.8 MB, over the plugin directory's 5 MiB
+ * file limit (docs/adr/0009). TypeScript and JavaScript get words in the file, like other languages.
  */
 import * as monaco from "monaco-editor/editor";
 import EditorWorker from "monaco-editor/editor/editor.worker?worker";
-import TsWorker from "monaco-editor/languages/features/typescript/ts.worker?worker";
 import "monaco-editor/features/register.all";
 import "monaco-editor/languages/definitions/cpp/register";
 import "monaco-editor/languages/definitions/csharp/register";
@@ -21,10 +22,6 @@ import "monaco-editor/languages/definitions/rust/register";
 import "monaco-editor/languages/definitions/swift/register";
 import "monaco-editor/languages/definitions/typescript/register";
 import {
-  javascriptDefaults,
-  typescriptDefaults,
-} from "monaco-editor/languages/features/typescript/register";
-import {
   PYTHON_BUILTINS,
   PYTHON_KEYWORDS,
   PYTHON_MEMBERS,
@@ -32,8 +29,7 @@ import {
 } from "./python-completions.ts";
 
 self.MonacoEnvironment = {
-  getWorker: (_id: string, label: string) =>
-    label === "typescript" || label === "javascript" ? new TsWorker() : new EditorWorker(),
+  getWorker: () => new EditorWorker(),
 };
 
 export const THEME = "kobayashi-light";
@@ -61,16 +57,6 @@ monaco.editor.defineTheme(THEME, {
 });
 
 export { monaco };
-
-// TypeScript and JavaScript: completions and hovers from the TypeScript service, but no
-// diagnostics, so a red underline never points out a bug the candidate should find.
-for (const defaults of [typescriptDefaults, javascriptDefaults]) {
-  defaults.setDiagnosticsOptions({
-    noSemanticValidation: true,
-    noSyntaxValidation: true,
-    noSuggestionDiagnostics: true,
-  });
-}
 
 // Python: a fixed list (see python-completions.ts); after a dot, every known member.
 monaco.languages.registerCompletionItemProvider("python", {

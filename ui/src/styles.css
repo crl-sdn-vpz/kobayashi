@@ -159,6 +159,12 @@ h1 {
   flex-direction: column;
   gap: 16px;
 }
+.kit-notice {
+  margin: 0;
+}
+.kit-notice p {
+  margin: 0;
+}
 .card.plain {
   background: transparent;
   box-shadow: none;

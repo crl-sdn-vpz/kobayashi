@@ -227,6 +227,20 @@ export const strings = {
     sendChange: "Send request",
     changeSent: "Sent. The interviewer is revising the plan.",
     micNote: "Starting a round asks for your microphone.",
+    kit: {
+      title: (stack: string) => `${stack} kit needed`,
+      body: (rounds: string, stack: string, mb: number, source: string) =>
+        `${rounds} your code and its tests on this machine with the ${stack} kit. Installing it downloads about ${mb} MB of pinned packages from ${source}, once, into ~/.kobayashi. Nothing else is downloaded.`,
+      rounds: (numbers: number[]) =>
+        numbers.length === 1 ? `Round ${numbers[0]} runs` : `Rounds ${numbers.join(", ")} run`,
+      source: (stack: string) => (stack === "python" ? "PyPI, with uv" : "npm"),
+      install: "Install",
+      installing: (stack: string) => `Installing the ${stack} kit…`,
+      retry: "Try again",
+      skip: "Run without tests",
+      skipHelp: "A plain editor, as in rounds without a stack: no tests, no preview.",
+      failed: (error: string) => `The install failed: ${error}`,
+    },
   },
   coding: {
     header: (n: number, title: string) =>
@@ -268,7 +282,7 @@ export const strings = {
     sendSilently: "Send without explaining",
     autocomplete: "Autocomplete",
     autocompleteHelp:
-      "Suggestions while you type: full for TypeScript and JavaScript, built-ins and common methods for Python, words in the file for other languages. Many interviews don't allow it; the interviewer is told when it's on and doesn't count it against you.",
+      "Suggestions while you type: built-ins and common methods for Python, words in the file for other languages. Many interviews don't allow it; the interviewer is told when it's on and doesn't count it against you.",
     quietSoon: (min: number, s: number) =>
       `Quiet for ${min} min. Think aloud: the interviewer will ask what you're doing in ${s}s.`,
     quietNow: "The interviewer is about to check in. Talk them through what you're doing.",

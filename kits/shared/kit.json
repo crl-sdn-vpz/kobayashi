@@ -1,0 +1,3 @@
+{
+  "requires": "node_modules/esbuild/package.json"
+}

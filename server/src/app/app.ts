@@ -11,6 +11,7 @@ import {
   type ViewName,
 } from "@kobayashi/protocol";
 import type { Challenges } from "../challenge/challenges.ts";
+import type { Kits } from "../challenge/kits.ts";
 import type { ActiveRound, ActiveRounds } from "../engine/active-rounds.ts";
 import type { Inbox } from "../engine/inbox.ts";
 import { integrityReport } from "../engine/integrity.ts";
@@ -36,6 +37,8 @@ export interface AppOptions {
   appMode?: boolean;
   /** Runnable coding rounds: test runs and previews. */
   challenges?: Challenges;
+  /** The challenge kits on this machine, which the user installs from the page. */
+  kits?: Kits;
   /** Serves a built preview page; returns its same-origin path. */
   hostPreview?: (html: string) => string;
   /** Loops designed ahead (docs/adr/0005). */
@@ -284,6 +287,31 @@ export class App {
         this.publish();
         return;
       }
+      case "kit_install": {
+        const { kits } = this.#opts;
+        if (!kits) throw new KobayashiError("challenge kits are not available");
+        const done = kits.install(message.stack);
+        this.publish();
+        done
+          .then(
+            () => inbox.push({ type: "kit_installed", stack: message.stack }),
+            () => {},
+          )
+          .finally(() => this.publish());
+        return;
+      }
+      case "kit_skip": {
+        const dropped = store.dropStack(message.sessionId, message.stack);
+        this.publish();
+        if (dropped.length > 0)
+          inbox.push({
+            type: "kit_skipped",
+            sessionId: message.sessionId,
+            stack: message.stack,
+            rounds: dropped,
+          });
+        return;
+      }
       case "end_session": {
         if (rounds.current()) throw new KobayashiError("end the round before ending the session");
         this.#starting = null;
@@ -356,6 +384,7 @@ export class App {
       }),
       presets: (this.#opts.presets ?? []).map(presetSummary),
       current: this.#focus.sessionId ? this.#current(this.#focus.sessionId) : null,
+      kits: this.#opts.kits?.view() ?? [],
       view: { name: this.#focus.view, round: this.#focus.round, seq: this.#focus.seq },
     };
   }
@@ -510,6 +539,9 @@ export class App {
     }
     if (store.roundStates(sessionId)[round - 1] === "done")
       throw new KobayashiError(`round ${round} is already done`);
+    const kitMissing = planned.stack && this.#opts.kits?.missing(planned.stack);
+    if (kitMissing)
+      throw new KobayashiError(`${kitMissing}: install it or run the round without it first`);
     if (rounds.current()) throw new KobayashiError("another round is running");
     if (this.#starting)
       throw new KobayashiError(`round ${this.#starting.round} is already starting`);

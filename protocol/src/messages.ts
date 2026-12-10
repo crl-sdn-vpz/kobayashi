@@ -6,6 +6,7 @@ import {
   boardImageSchema,
   boardSceneSchema,
   briefingSchema,
+  CHALLENGE_STACKS,
   type ChallengeStack,
   CODE_LANGUAGES,
   type CodeLanguage,
@@ -156,6 +157,14 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
     archived: z.boolean(),
   }),
   z.object({ type: z.literal("end_session") }),
+  /** Install a stack's challenge kit: the user agreed to the download (docs/adr/0009). */
+  z.object({ type: z.literal("kit_install"), stack: z.enum(CHALLENGE_STACKS) }),
+  /** Run this session's rounds on that stack without the kit: a plain editor, no tests. */
+  z.object({
+    type: z.literal("kit_skip"),
+    sessionId: sessionIdSchema,
+    stack: z.enum(CHALLENGE_STACKS),
+  }),
 ]);
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
 
@@ -306,6 +315,12 @@ export interface CurrentSession {
   startingRound: number | null;
 }
 
+/** A stack's challenge kit on this machine (docs/adr/0009). */
+export type KitView = { stack: ChallengeStack; approxMb: number } & (
+  | { state: "ready" | "missing" | "installing" }
+  | { state: "failed"; error: string }
+);
+
 export interface AppState {
   /**
    * starting: Claude has not reached Kobayashi yet (the launcher just started it);
@@ -321,6 +336,7 @@ export interface AppState {
   /** Loops designed ahead (docs/adr/0005), without their scripts: questions stay a surprise. */
   presets: PresetSummary[];
   current: CurrentSession | null;
+  kits: KitView[];
   /** The view the server asks the page to show; `seq` grows each time it asks. */
   view: { name: ViewName; round: number | null; seq: number };
 }

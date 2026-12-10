@@ -31,6 +31,28 @@ build:
     pnpm --filter @kobayashi/ui build
     pnpm --filter @kobayashi/server build
 
+# Build the plugin as users install it (release/kobayashi) and check it against the plugin directory
+plugin: build
+    node bin/build-plugin.mjs release/kobayashi
+    claude plugin validate --profile directory release/kobayashi
+
+# Commit the built plugin to the `release` branch that the marketplace installs from (no push)
+release: plugin
+    #!/usr/bin/env bash
+    set -euo pipefail
+    test -z "$(git status --porcelain)" || { echo "commit your changes first: a release names a commit"; exit 1; }
+    tree=release/branch
+    if [ ! -d "$tree" ]; then
+      if git show-ref --quiet refs/heads/release; then git worktree add "$tree" release
+      else git worktree add --orphan -b release "$tree"; fi
+    fi
+    rsync -a --delete --exclude .git release/kobayashi/ "$tree"/
+    version=$(node -p 'require("./.claude-plugin/plugin.json").version')
+    git -C "$tree" add -A
+    git -C "$tree" diff --cached --quiet && { echo "release branch already matches this build"; exit 0; }
+    git -C "$tree" commit -q -m "release: kobayashi $version" -m "Built by \`just release\` from $(git rev-parse --short HEAD) on main."
+    echo "committed kobayashi $version to the release branch; push it with: git push origin release"
+
 # Start Claude Code with this repo loaded as the Kobayashi plugin
 # Interactive Claude Code with this plugin, always on the claude.ai login (never an API key).
 play *args: build

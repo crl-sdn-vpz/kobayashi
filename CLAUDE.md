@@ -40,6 +40,11 @@ of truth for scope and decisions; read it before starting a milestone. Spike fin
 - Biome for format and lint (not Markdown), `tsc` for typechecking, `node --test` for tests.
   `just check` runs everything; `just play` bundles the server and starts Claude Code with this repo
   loaded as the plugin. Sessions go to `~/.kobayashi` unless `KOBAYASHI_HOME` is set.
+- Releases (docs/adr/0009): users install from the `release` branch, which holds only built
+  plugins. Bump `version` in `.claude-plugin/plugin.json`, merge to main, then `just release`
+  (builds, checks with `claude plugin validate --profile directory`, commits to `release`).
+  Pushing `release` is an external write. Challenge kits install per stack from the plan page into
+  `~/.kobayashi/kits/<hash>/`, never without the user's click.
 - Browser speech only: Web Speech API in, `speechSynthesis` out, push-to-talk on Space. English only;
   strings and speech locale live in one config.
 

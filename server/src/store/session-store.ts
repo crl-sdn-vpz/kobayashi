@@ -14,6 +14,7 @@ import {
   type Briefing,
   briefingSchema,
   type Challenge,
+  type ChallengeStack,
   type Plan,
   type Prep,
   planSchema,
@@ -320,6 +321,25 @@ export class SessionStore {
     if (plan.status === "accepted") return;
     writeJson(join(this.#dir(id), "plan.json"), { ...plan, status: "accepted" });
     this.setStatus(id, "planned");
+  }
+
+  /**
+   * The user chose to run this stack's rounds without its kit (docs/adr/0009): rounds not started
+   * yet lose their `stack` and become plain coding rounds. Returns their numbers.
+   */
+  dropStack(id: string, stack: ChallengeStack): number[] {
+    const plan = this.plan(id);
+    if (!plan) throw new KobayashiError(`session ${id} has no plan yet`);
+    const states = this.roundStates(id);
+    const dropped: number[] = [];
+    const rounds = plan.rounds.map((round, i) => {
+      if (round.stack !== stack || states[i] !== "not_started") return round;
+      dropped.push(i + 1);
+      const { stack: _dropped, ...rest } = round;
+      return rest;
+    });
+    writeJson(join(this.#dir(id), "plan.json"), { ...plan, rounds });
+    return dropped;
   }
 
   /** State of each planned round, in plan order. */

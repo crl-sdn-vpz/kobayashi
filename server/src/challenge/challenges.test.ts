@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
-import { cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import type { Challenge, Plan } from "@kobayashi/protocol";
 import { EXAMPLES_DIR, KITS_DIR } from "../config.ts";
 import { SessionStore } from "../store/session-store.ts";
-import { checkChallenge } from "./check.ts";
 import { CHALLENGE_ATTEMPTS, Challenges } from "./challenges.ts";
+import { checkChallenge } from "./check.ts";
 import { readChallenge } from "./folder.ts";
-import { kitMissing, kitRunner, type RunResult, type TestRunner } from "./runner.ts";
+import { stackMissing } from "./kits.ts";
+import { kitRunner, type RunResult, type TestRunner } from "./runner.ts";
 
 const home = mkdtempSync(join(tmpdir(), "kobayashi-challenges-"));
 after(() => rmSync(home, { recursive: true, force: true }));
@@ -432,7 +433,7 @@ describe("the Python kit", () => {
   ];
 
   it("is installed (just setup)", () => {
-    assert.equal(kitMissing(pyKit), null);
+    assert.equal(stackMissing(KITS_DIR, "python"), null);
   });
 
   it("accepts the built-in example and names tests by requirement", {
@@ -477,17 +478,5 @@ describe("the Python kit", () => {
     );
     const endless = await challenges.runScript(pyExample, withMain("while True:\n    pass\n"));
     assert.equal(endless.timedOut, true);
-  });
-
-  it("is reported missing where its packages were never installed", () => {
-    const kits = mkdtempSync(join(tmpdir(), "kobayashi-kits-"));
-    try {
-      cpSync(join(pyKit, "kit.json"), join(kits, "kit.json"));
-      assert.match(kitMissing(kits) ?? "", /not installed .*just setup/);
-      writeFileSync(join(kits, "kit.json"), "{}");
-      assert.equal(kitMissing(kits), null);
-    } finally {
-      rmSync(kits, { recursive: true, force: true });
-    }
   });
 });

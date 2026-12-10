@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { App } from "./app/app.ts";
 import { Challenges } from "./challenge/challenges.ts";
+import { Kits } from "./challenge/kits.ts";
 import {
   APP_MODE,
   EXAMPLES_DIR,
@@ -48,7 +49,8 @@ const ui = new UiServer({
   ...(UI_PORT !== undefined ? { port: UI_PORT } : {}),
   ...(UI_TOKEN !== undefined ? { token: UI_TOKEN } : {}),
 });
-const challenges = new Challenges({ store, kitsDir: KITS_DIR, examplesDir: EXAMPLES_DIR });
+const kits = new Kits({ bundledDir: KITS_DIR, home: KOBAYASHI_HOME });
+const challenges = new Challenges({ store, kitsDir: kits.root, examplesDir: EXAMPLES_DIR });
 app = new App({
   store,
   rounds,
@@ -56,6 +58,7 @@ app = new App({
   broadcast: (message) => ui.broadcast(message),
   appMode: APP_MODE,
   challenges,
+  kits,
   hostPreview: (html) => ui.hostPreview(html),
   presets: loadPresets(PRESETS_DIR),
 });

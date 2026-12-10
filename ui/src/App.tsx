@@ -129,6 +129,7 @@ export function App() {
       <PlanView
         current={current}
         modelState={state?.modelState ?? "working"}
+        kits={state?.kits ?? []}
         send={send}
         onOpenDebrief={openDebrief}
         startWith={startWith}

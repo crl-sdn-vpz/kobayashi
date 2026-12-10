@@ -1,7 +1,6 @@
 import { spawn } from "node:child_process";
 import {
   cpSync,
-  existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -9,7 +8,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, join, sep } from "node:path";
+import { dirname, join, sep } from "node:path";
 import type { Challenge } from "@kobayashi/protocol";
 
 export interface TestResult {
@@ -49,8 +48,6 @@ export function kitRunner(kitDir: string): TestRunner {
 interface KitConfig {
   /** The kit's own runner, relative to the kit; otherwise the one Node-based kits share. */
   runner?: string;
-  /** A file `just setup` installs, without which the kit cannot run. */
-  requires?: string;
 }
 
 const kitConfig = (kitDir: string): KitConfig =>
@@ -60,14 +57,6 @@ const kitConfig = (kitDir: string): KitConfig =>
 function sharedRunner(kitDir: string): string {
   const { runner } = kitConfig(kitDir);
   return runner ? join(kitDir, runner) : join(kitDir, "..", "shared", "run.mjs");
-}
-
-/** Why a kit cannot run here (its packages were never installed), or null if it can. */
-export function kitMissing(kitDir: string): string | null {
-  const { requires } = kitConfig(kitDir);
-  return requires && !existsSync(join(kitDir, requires))
-    ? `the ${basename(kitDir)} kit is not installed on this machine (run \`just setup\` in Kobayashi)`
-    : null;
 }
 
 export interface ScriptResult {

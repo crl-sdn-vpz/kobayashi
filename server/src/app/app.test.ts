@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import type { Plan, ServerMessage } from "@kobayashi/protocol";
+import { Kits } from "../challenge/kits.ts";
 import { PRESETS_DIR } from "../config.ts";
 import { ActiveRounds } from "../engine/active-rounds.ts";
 import { FakeClock } from "../engine/fake-clock.ts";
@@ -366,5 +367,64 @@ describe("App", () => {
       () => app.handle({ type: "self_declare", sessionId: id, round: 2, noHelp: true }),
       /has not started/,
     );
+  });
+
+  it("installs a stack's kit or drops the stack, only from the page", async () => {
+    const shipped = join(home, "shipped-kits");
+    for (const [kit, manifest] of [
+      ["shared", { requires: "node_modules/esbuild/package.json" }],
+      ["react", { requires: "node_modules/jsdom/package.json", approxMb: 61 }],
+      ["typescript", {}],
+      ["express", {}],
+      ["python", { requires: ".venv/bin/python" }],
+    ] as const) {
+      mkdirSync(join(shipped, kit), { recursive: true });
+      writeFileSync(join(shipped, kit, "kit.json"), JSON.stringify(manifest));
+      writeFileSync(join(shipped, kit, "package-lock.json"), "{}");
+    }
+    const installed: string[] = [];
+    const kits = new Kits({
+      bundledDir: shipped,
+      home,
+      installer: async (_command, _args, cwd) => {
+        const name = cwd.split("/").pop() ?? "";
+        installed.push(name);
+        const pkg = join(cwd, "node_modules", name === "shared" ? "esbuild" : "jsdom");
+        mkdirSync(pkg, { recursive: true });
+        writeFileSync(join(pkg, "package.json"), "{}");
+      },
+    });
+    const store = new SessionStore(home);
+    const inbox = new Inbox(new FakeClock());
+    const app = new App({ store, rounds: new ActiveRounds(), inbox, broadcast: () => {}, kits });
+    const next = () => inbox.listen(new AbortController().signal);
+    const withReact: Plan = {
+      ...plan,
+      status: "accepted",
+      rounds: plan.rounds.map((r) => (r.type === "coding" ? { ...r, stack: "react" } : r)),
+    };
+
+    const skipping = store.create({ role: "Frontend", seniority: "mid", topics: ["React"] });
+    store.savePlan(skipping.id, withReact);
+    assert.equal(app.state().kits.find((k) => k.stack === "react")?.state, "missing");
+    assert.throws(
+      () => app.handle({ type: "round_request", sessionId: skipping.id, round: 2 }),
+      /react kit is not installed: install it or run the round without it/,
+    );
+    app.handle({ type: "kit_skip", sessionId: skipping.id, stack: "react" });
+    assert.deepEqual(await next(), {
+      type: "kit_skipped",
+      sessionId: skipping.id,
+      stack: "react",
+      rounds: [2],
+    });
+    assert.equal(store.plan(skipping.id)?.rounds[1]?.stack, undefined);
+    assert.deepEqual(installed, []);
+
+    app.handle({ type: "kit_install", stack: "react" });
+    assert.equal(app.state().kits.find((k) => k.stack === "react")?.state, "installing");
+    assert.deepEqual(await next(), { type: "kit_installed", stack: "react" });
+    assert.deepEqual(installed, ["shared", "react"]);
+    assert.equal(app.state().kits.find((k) => k.stack === "react")?.state, "ready");
   });
 });

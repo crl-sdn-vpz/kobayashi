@@ -1,0 +1,14 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "kobayashi",
+  "owner": { "name": "Carlos Vara", "url": "https://carlos-vara.com" },
+  "description": "Kobayashi, an interview simulator that runs inside Claude Code.",
+  "plugins": [
+    {
+      "name": "kobayashi",
+      "description": "Interview simulator for engineers: briefs, researches and runs timed interview rounds that end PASS or REJECTED with evidence.",
+      "source": { "source": "github", "repo": "crl-sdn-vpz/kobayashi", "ref": "release" },
+      "category": "productivity"
+    }
+  ]
+}
