@@ -268,7 +268,7 @@ export const strings = {
     sendSilently: "Send without explaining",
     autocomplete: "Autocomplete",
     autocompleteHelp:
-      "Suggestions while you type: full for TypeScript and JavaScript, built-ins and common methods for Python, words in the file for other languages. Many interviews don't allow it; the interviewer is told when it's on and doesn't count it against you.",
+      "Suggestions while you type: built-ins and common methods for Python, words in the file for other languages. Many interviews don't allow it; the interviewer is told when it's on and doesn't count it against you.",
     quietSoon: (min: number, s: number) =>
       `Quiet for ${min} min. Think aloud: the interviewer will ask what you're doing in ${s}s.`,
     quietNow: "The interviewer is about to check in. Talk them through what you're doing.",
