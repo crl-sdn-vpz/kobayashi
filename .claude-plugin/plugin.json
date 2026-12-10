@@ -1,11 +1,17 @@
 {
   "name": "kobayashi",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "Interview simulator for engineers: briefs, researches and runs timed interview rounds that end PASS or REJECTED with evidence.",
   "author": {
     "name": "Carlos Vara"
   },
   "license": "AGPL-3.0-only",
+  "homepage": "https://github.com/crl-sdn-vpz/kobayashi",
+  "documentationUrl": "https://github.com/crl-sdn-vpz/kobayashi#readme",
+  "supportUrl": "https://github.com/crl-sdn-vpz/kobayashi/issues",
+  "network": {
+    "hosts": ["localhost", "registry.npmjs.org", "pypi.org", "files.pythonhosted.org"]
+  },
   "mcpServers": {
     "kobayashi": {
       "command": "node",

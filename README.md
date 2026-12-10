@@ -70,7 +70,8 @@ interactive Claude Code session; say "start a Kobayashi session".
 
 - **Your sessions stay on your machine**, as plain files in `~/.kobayashi` (set `KOBAYASHI_HOME`
   to move them). No telemetry, no analytics, no fonts or scripts from a CDN. Challenge kits are
-  downloaded only when you click Install on the plan page.
+  downloaded only when you click Install on the plan page: from npm (registry.npmjs.org), or from
+  PyPI with uv for Python, at pinned versions and without install scripts.
 - **Claude sees what you say and write**, as in any Claude Code conversation: your brief, your
   answers and your code.
 - **Speech recognition is the browser's.** In Chrome it sends your audio to Google to transcribe
