@@ -230,9 +230,9 @@ export const strings = {
     kit: {
       title: (stack: string) => `${stack} kit needed`,
       body: (rounds: string, stack: string, mb: number, source: string) =>
-        `${rounds} run your code and its tests on this machine with the ${stack} kit. Installing it downloads about ${mb} MB of pinned packages from ${source}, once, into ~/.kobayashi. Nothing else is downloaded.`,
+        `${rounds} your code and its tests on this machine with the ${stack} kit. Installing it downloads about ${mb} MB of pinned packages from ${source}, once, into ~/.kobayashi. Nothing else is downloaded.`,
       rounds: (numbers: number[]) =>
-        numbers.length === 1 ? `Round ${numbers[0]}` : `Rounds ${numbers.join(", ")}`,
+        numbers.length === 1 ? `Round ${numbers[0]} runs` : `Rounds ${numbers.join(", ")} run`,
       source: (stack: string) => (stack === "python" ? "PyPI, with uv" : "npm"),
       install: "Install",
       installing: (stack: string) => `Installing the ${stack} kit…`,
