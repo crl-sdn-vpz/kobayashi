@@ -1,0 +1,6 @@
+{
+  "name": "@kobayashi/kit-python",
+  "private": true,
+  "type": "module",
+  "description": "Runner for Python (FastAPI) challenges; the Python packages are in pyproject.toml (docs/adr/0004)."
+}

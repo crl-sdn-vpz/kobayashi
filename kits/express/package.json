@@ -1,0 +1,9 @@
+{
+  "name": "@kobayashi/kit-express",
+  "private": true,
+  "type": "module",
+  "description": "Base project, test helpers and pinned packages for Express challenges (docs/adr/0004).",
+  "dependencies": {
+    "express": "5.3.0"
+  }
+}

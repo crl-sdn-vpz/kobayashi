@@ -1,0 +1,15 @@
+{
+  "name": "kobayashi",
+  "version": "0.7.0",
+  "description": "Interview simulator for engineers: briefs, researches and runs timed interview rounds that end PASS or REJECTED with evidence.",
+  "author": {
+    "name": "Carlos Vara"
+  },
+  "license": "AGPL-3.0-only",
+  "mcpServers": {
+    "kobayashi": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server/dist/kobayashi.mjs"]
+    }
+  }
+}

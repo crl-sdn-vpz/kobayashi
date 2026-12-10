@@ -1,0 +1,12 @@
+{
+  "title": "Sliding-window rate limiter",
+  "statement": "Write a RateLimiter class for an API gateway. new RateLimiter(limit, windowMs) allows each client at most `limit` requests in any window of `windowMs` milliseconds. allow(clientId, now) is called for every request, with `now` in milliseconds (never decreasing), and returns true if the request may go through.",
+  "requirements": [
+    "allow returns true for a client's first `limit` requests within one window.",
+    "Once a client has used its limit, allow returns false until the oldest of those requests is more than `windowMs` old; refused requests do not count against the limit.",
+    "Each client has its own limit: one client's requests never affect another's.",
+    "remaining(clientId, now) returns how many more requests the client may make right now.",
+    "The constructor throws a RangeError if limit or windowMs is not a positive integer."
+  ],
+  "stack": "typescript"
+}

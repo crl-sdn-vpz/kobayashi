@@ -1,0 +1,6 @@
+{
+  "name": "@kobayashi/kit-typescript",
+  "private": true,
+  "type": "module",
+  "description": "Base project for TypeScript logic challenges: functions, classes and types, no UI (docs/adr/0004)."
+}

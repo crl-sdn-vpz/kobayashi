@@ -1,0 +1,12 @@
+{
+  "title": "Paginated user list",
+  "statement": "Build the user directory page. It loads users from GET /api/users?page=N (N starts at 1) and shows them 10 at a time, with Previous and Next buttons. The API answers { \"users\": [{ \"id\", \"name\", \"email\" }], \"totalPages\": number }.",
+  "requirements": [
+    "Show each user of the current page as a list item with their name and email.",
+    "Show \"Loading…\" while a page is loading.",
+    "A Next button loads the following page; a Previous button the one before. Disable Previous on page 1 and Next on the last page.",
+    "Show \"Page N of M\" for the current page.",
+    "If a request fails, show \"Could not load users\" and a Retry button that loads the same page again."
+  ],
+  "stack": "react"
+}
