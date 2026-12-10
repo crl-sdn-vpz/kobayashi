@@ -25,33 +25,52 @@ evidence and what to practise next.
 Preset loops are rounds someone designed ahead, with fixed main questions: Kobi asks them as
 written and follows up freely. Three ship today, drafted by AI and checked by a person.
 
-## Requirements
+## Install
 
-- [Claude Code](https://docs.claude.com/en/docs/claude-code), logged in with a claude.ai account.
-  Kobayashi never uses an API key: it drops `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` and
-  stops if Claude Code is not logged in.
-- Node 24, [pnpm](https://pnpm.io), [just](https://just.systems) and, for Python rounds,
-  [uv](https://docs.astral.sh/uv/).
-- Chrome and a microphone: speech uses the browser's Web Speech API. English only for now.
+In Claude Code, logged in with a claude.ai account:
+
+```
+/plugin install kobayashi --marketplace crl-sdn-vpz/kobayashi
+```
+
+Then say "start a Kobayashi session". The simulator opens in your browser.
+
+You need:
+
+- [Claude Code](https://docs.claude.com/en/docs/claude-code). Interviews run on whatever Claude
+  Code runs on: on a claude.ai plan they use your plan's limits; if your Claude Code uses an API
+  key, they bill to it.
+- Node.js 22 or later, with npm, on your `PATH`: the plugin's server runs on it.
+- Chrome and a microphone: speech uses the browser's Web Speech API. English only for now. You
+  can type your answers instead.
+- For coding rounds that run your code and tests, a one-time kit per stack. The plan page asks
+  before downloading anything: about 12 MB for TypeScript, 16 MB for Express and 61 MB for React,
+  from npm; 26 MB for Python, from PyPI with [uv](https://docs.astral.sh/uv/). Kits go to
+  `~/.kobayashi/kits`. Skip one and those rounds use a plain editor without tests.
 
 Tested on Linux (Ubuntu 24.04 under WSL2). macOS should work; Windows outside WSL is untested.
 
-## Install and run
+## Run from a clone
+
+For development, or to run Kobayashi as its own app with no chat window:
 
 ```sh
-git clone <this repository> kobayashi
+git clone https://github.com/crl-sdn-vpz/kobayashi
 cd kobayashi
-just install      # packages, the Python kit, a build, and a `kobayashi` command in ~/.local/bin
+just install      # needs Node 24, pnpm, just and uv: packages, kits, a build, and a `kobayashi` command
 kobayashi         # starts Claude Code in the background and opens the page
 ```
 
-Ending the session in the page stops Claude and the command. To run it inside an interactive
-Claude Code session instead, run `just play` and say "start a Kobayashi session".
+Ending the session in the page stops Claude and the command. `kobayashi` and `just play` always
+use the claude.ai login, never an API key: they drop `ANTHROPIC_API_KEY` and
+`ANTHROPIC_AUTH_TOKEN` and stop if Claude Code is not logged in. `just play` runs it inside an
+interactive Claude Code session; say "start a Kobayashi session".
 
 ## Privacy and cost
 
 - **Your sessions stay on your machine**, as plain files in `~/.kobayashi` (set `KOBAYASHI_HOME`
-  to move them). No telemetry, no analytics, no fonts or scripts from a CDN.
+  to move them). No telemetry, no analytics, no fonts or scripts from a CDN. Challenge kits are
+  downloaded only when you click Install on the plan page.
 - **Claude sees what you say and write**, as in any Claude Code conversation: your brief, your
   answers and your code.
 - **Speech recognition is the browser's.** In Chrome it sends your audio to Google to transcribe
