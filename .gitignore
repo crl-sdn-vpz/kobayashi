@@ -23,3 +23,6 @@ Thumbs.db
 # Python kit (uv)
 .venv/
 __pycache__/
+
+# Plugin as users install it (just plugin, docs/adr/0009)
+/release/

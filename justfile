@@ -31,6 +31,11 @@ build:
     pnpm --filter @kobayashi/ui build
     pnpm --filter @kobayashi/server build
 
+# Build the plugin as users install it (release/kobayashi) and check it against the plugin directory
+plugin: build
+    node bin/build-plugin.mjs release/kobayashi
+    claude plugin validate --profile directory release/kobayashi
+
 # Start Claude Code with this repo loaded as the Kobayashi plugin
 # Interactive Claude Code with this plugin, always on the claude.ai login (never an API key).
 play *args: build
