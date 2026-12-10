@@ -1,1 +1,5 @@
-{ "runner": "runner/run.mjs", "requires": ".venv/bin/python" }
+{
+  "runner": "runner/run.mjs",
+  "requires": ".venv/bin/python",
+  "approxMb": 26
+}

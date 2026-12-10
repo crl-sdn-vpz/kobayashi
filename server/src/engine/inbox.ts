@@ -1,3 +1,4 @@
+import type { ChallengeStack } from "@kobayashi/protocol";
 import type { Clock } from "./clock.ts";
 import { WaitQueue } from "./wait-queue.ts";
 
@@ -8,6 +9,8 @@ export type InboxEvent =
   | { type: "plan_accepted"; sessionId: string }
   | { type: "plan_change_requested"; sessionId: string; request: string }
   | { type: "round_start_requested"; sessionId: string; round: number }
+  | { type: "kit_installed"; stack: ChallengeStack }
+  | { type: "kit_skipped"; sessionId: string; stack: ChallengeStack; rounds: number[] }
   | { type: "session_ended" };
 
 export class Inbox {

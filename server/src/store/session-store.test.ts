@@ -135,6 +135,21 @@ describe("SessionStore", () => {
     assert.equal(store.practiceCopy(original.id, false).repeatQuestions, false);
   });
 
+  it("drops a stack from the rounds not started yet when the user skips its kit", () => {
+    const s = store.create({ role: "Frontend", seniority: "mid" });
+    const [first] = plan.rounds;
+    assert.ok(first);
+    const coding = { ...first, type: "coding" as const, stack: "react" as const };
+    store.savePlan(s.id, { ...plan, rounds: [coding, first, coding] });
+    store.appendEvent(s.id, 1, { type: "round_started", elapsedMs: 0 });
+    assert.deepEqual(store.dropStack(s.id, "react"), [3]);
+    assert.deepEqual(
+      store.plan(s.id)?.rounds.map((r) => r.stack),
+      ["react", undefined, undefined],
+    );
+    assert.deepEqual(store.dropStack(s.id, "python"), []);
+  });
+
   it("tracks round state, appends events in order and locks the plan once a round starts", () => {
     const s = store.create({ role: "SRE", seniority: "mid", topics: ["on-call"] });
     store.savePlan(s.id, plan);

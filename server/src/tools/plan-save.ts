@@ -43,16 +43,19 @@ export function registerPlanSave(server: McpServer, { store, app, challenges }: 
       respond(() => {
         const warmup = warmupProblem(store.briefing(sessionId), plan.rounds);
         if (warmup) throw new KobayashiError(warmup);
-        plan.rounds.forEach((r, i) => {
-          const missing = r.stack && challenges.stackMissing(r.stack);
-          if (missing)
-            throw new KobayashiError(
-              `round ${i + 1}: ${missing}. Plan it without a \`stack\` and tell the user why.`,
-            );
-        });
         const saved = store.savePlan(sessionId, plan);
         app.show("plan", sessionId);
-        return { saved, status: plan.status, rounds: plan.rounds.length };
+        const stacks = new Set(plan.rounds.flatMap((r) => (r.stack ? [r.stack] : [])));
+        const kitsToInstall = [...stacks].filter((stack) => challenges.stackMissing(stack));
+        if (kitsToInstall.length === 0)
+          return { saved, status: plan.status, rounds: plan.rounds.length };
+        return {
+          saved,
+          status: plan.status,
+          rounds: plan.rounds.length,
+          kitsToInstall,
+          note: "These kits are not installed. The page asks the user to install each one or run its rounds without tests; it is their choice, so do not ask. listen as usual: kit_installed or kit_skipped tells you which.",
+        };
       }),
   );
 }

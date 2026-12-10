@@ -1,7 +1,9 @@
 import {
   type AppState,
   type ClientMessage,
+  type ChallengeStack,
   type CurrentSession,
+  type KitView,
   RUNNABLE_ROUND_TYPES,
 } from "@kobayashi/protocol";
 import { useEffect, useRef, useState } from "react";
@@ -16,6 +18,8 @@ const s = strings.plan;
 interface PlanProps {
   current: CurrentSession;
   modelState: AppState["modelState"];
+  /** The challenge kits on this machine (docs/adr/0009). */
+  kits: KitView[];
   send: (message: ClientMessage) => void;
   onOpenDebrief: (round: number) => void;
   /** Asks for the microphone (from the click, so the browser allows it), then sends `message`. */
@@ -23,7 +27,7 @@ interface PlanProps {
   /** The round waiting for microphone permission, if any. */
 }
 
-export function PlanView({ current, modelState, send, onOpenDebrief, startWith }: PlanProps) {
+export function PlanView({ current, modelState, kits, send, onOpenDebrief, startWith }: PlanProps) {
   const { session, plan, rounds, researchSaved } = current;
   const [change, setChange] = useState("");
   const [changeSent, setChangeSent] = useState(false);
@@ -54,6 +58,15 @@ export function PlanView({ current, modelState, send, onOpenDebrief, startWith }
   const busy = starting !== null || current.active !== null;
   const start = (round: number) =>
     startWith(round, { type: "round_request", sessionId: session.id, round });
+  // Stacks whose kit is not installed, with the rounds not started yet that need them.
+  const kitNeeds = kits.flatMap((kit) => {
+    const numbers = plan.rounds.flatMap((r, i) =>
+      r.stack === kit.stack && rounds[i]?.state === "not_started" ? [i + 1] : [],
+    );
+    return kit.state !== "ready" && numbers.length > 0 ? [{ kit, rounds: numbers }] : [];
+  });
+  const waitsForKit = (stack: ChallengeStack | undefined) =>
+    stack !== undefined && kitNeeds.some((need) => need.kit.stack === stack);
 
   return (
     <main className="page">
@@ -81,6 +94,15 @@ export function PlanView({ current, modelState, send, onOpenDebrief, startWith }
             </>
           )}
         </dl>
+        {kitNeeds.map(({ kit, rounds: numbers }) => (
+          <KitNotice
+            key={kit.stack}
+            kit={kit}
+            rounds={numbers}
+            onInstall={() => send({ type: "kit_install", stack: kit.stack })}
+            onSkip={() => send({ type: "kit_skip", sessionId: session.id, stack: kit.stack })}
+          />
+        ))}
         <ol className="rounds">
           {plan.rounds.map((round, i) => {
             const n = i + 1;
@@ -144,7 +166,7 @@ export function PlanView({ current, modelState, send, onOpenDebrief, startWith }
                     <button
                       type="button"
                       className={i === nextIndex ? "btn" : "btn quiet"}
-                      disabled={busy}
+                      disabled={busy || waitsForKit(round.stack)}
                       onClick={() => start(n)}
                     >
                       {s.start}
@@ -229,6 +251,40 @@ export function PlanView({ current, modelState, send, onOpenDebrief, startWith }
         </aside>
       )}
     </main>
+  );
+}
+
+interface KitNoticeProps {
+  kit: KitView;
+  rounds: number[];
+  onInstall: () => void;
+  onSkip: () => void;
+}
+
+/** Asks before downloading a stack's kit: the user installs it or runs its rounds without tests. */
+function KitNotice({ kit, rounds, onInstall, onSkip }: KitNoticeProps) {
+  const name = s.stacks[kit.stack];
+  return (
+    <section className="card kit-notice" aria-label={s.kit.title(name)}>
+      <span className="label primary">{s.kit.title(name)}</span>
+      <p>{s.kit.body(s.kit.rounds(rounds), name, kit.approxMb, s.kit.source(kit.stack))}</p>
+      {kit.state === "failed" && <p role="alert">{s.kit.failed(kit.error)}</p>}
+      {kit.state === "installing" ? (
+        <p role="status" className="working-line">
+          <span className="spinner" aria-hidden="true" />
+          {s.kit.installing(name)}
+        </p>
+      ) : (
+        <div className="row">
+          <button type="button" className="btn primary" onClick={onInstall}>
+            {kit.state === "failed" ? s.kit.retry : s.kit.install}
+          </button>
+          <button type="button" className="btn quiet" title={s.kit.skipHelp} onClick={onSkip}>
+            {s.kit.skip}
+          </button>
+        </div>
+      )}
+    </section>
   );
 }
 

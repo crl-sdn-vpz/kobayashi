@@ -227,6 +227,20 @@ export const strings = {
     sendChange: "Send request",
     changeSent: "Sent. The interviewer is revising the plan.",
     micNote: "Starting a round asks for your microphone.",
+    kit: {
+      title: (stack: string) => `${stack} kit needed`,
+      body: (rounds: string, stack: string, mb: number, source: string) =>
+        `${rounds} run your code and its tests on this machine with the ${stack} kit. Installing it downloads about ${mb} MB of pinned packages from ${source}, once, into ~/.kobayashi. Nothing else is downloaded.`,
+      rounds: (numbers: number[]) =>
+        numbers.length === 1 ? `Round ${numbers[0]}` : `Rounds ${numbers.join(", ")}`,
+      source: (stack: string) => (stack === "python" ? "PyPI, with uv" : "npm"),
+      install: "Install",
+      installing: (stack: string) => `Installing the ${stack} kit…`,
+      retry: "Try again",
+      skip: "Run without tests",
+      skipHelp: "A plain editor, as in rounds without a stack: no tests, no preview.",
+      failed: (error: string) => `The install failed: ${error}`,
+    },
   },
   coding: {
     header: (n: number, title: string) =>
