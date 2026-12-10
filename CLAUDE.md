@@ -45,7 +45,7 @@ of truth for scope and decisions; read it before starting a milestone. Spike fin
 
 ## Working rules
 
-- One milestone at a time (M0..M7 in KICKOFF.md). At the end of each: stop, summarise what works,
+- One milestone at a time (M0..M9 in KICKOFF.md). At the end of each: stop, summarise what works,
   wait for approval.
 - Decisions in KICKOFF.md are closed. If one turns out wrong, say so and propose the change; never
   work around it silently.

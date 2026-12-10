@@ -28,7 +28,7 @@ Kobayashi has no API key and makes no model calls.
 
 | Topic | Decision |
 | --- | --- |
-| Hosts | Claude Code first, Claude Desktop later (M7) |
+| Hosts | Claude Code first, through Claude's plugin directory (M7); Claude Desktop next (M8); other MCP hosts after a spike (M9). Changed 2026-12-10, docs/adr/0009 |
 | Voice | Kobayashi's own, in the UI. Browser built-in speech (Web Speech API for input, speechSynthesis for output). Push-to-talk on Space |
 | Languages | English only in v1. Keep strings and speech locale in one config so others can be added |
 | Technical rounds | Hybrid checkpoints: user-declared checkpoint (primary), interviewer nudge after 10 minutes of silence, final review always |
@@ -193,10 +193,22 @@ preset loops with fixed questions; the debrief bug; "runs on Claude today, other
 the page and README. Then the launch kit: LICENSE, README, a short video (4:5 and 16:9) and its
 script. The repository goes public only with the user's OK.
 
-### M7 — Claude Desktop
-Package the server as a desktop extension, with the challenge kits. Render the UI as an MCP App
-where possible. Spike first: microphone access inside the MCP App iframe; fall back to the
-localhost page.
+### M7 — Public release and directory (added 2026-12-10, docs/adr/0009)
+Ship the plugin so a GitHub install runs: the server and UI bundles reach users without a build
+step. Choose between committed builds on a release branch and a build on first run. Add a
+marketplace file so the repo works as its own marketplace. Measure a typical session's share of
+plan limits and state it in the README. Then, each with the user's OK: make the repo public,
+connect CLA Assistant, submit to Claude's plugin directory.
+
+### M8 — Claude Desktop
+Ship Kobayashi as a plugin with its local server, with the challenge kits. The directory no longer
+takes desktop extension bundles. Render the UI as an MCP App where possible. Spike first: microphone
+access inside the MCP App iframe; fall back to the localhost page.
+
+### M9 — A second host (spike, docs/adr/0006)
+Run one full session in one other MCP host, probably VS Code with Copilot or Codex. Check that it
+reads the skill, handles long blocking `listen` calls and renders the MCP App. Write the findings to
+docs/spikes/. Name the host as supported only after a full session works.
 
 ## Later (v2)
 
@@ -205,11 +217,15 @@ Not scheduled; collected here so they are not lost.
 - Local containers (Docker or Podman): any stack, no network, real isolation.
 - Linux and sysadmin rounds with a terminal.
 - More languages and frameworks beyond the first stacks.
-- Other MCP hosts and local models: a spike first (docs/adr/0006).
+- Local models: a spike first (docs/adr/0006).
 - Preset authoring and a preset market (asked 2026-12-08): a template and a skill (or script) that
   drafts a `preset.json` from a few answers and checks it with the server's schema, so people can
   write their own; then users import theirs in the page and browse others' in a "market" section.
   Sharing needs a host and review, so it waits for a decision on where presets live (docs/adr/0005).
+  Decided 2026-12-10 (docs/adr/0009): the library lives on carlos-vara.com, with one prerendered
+  page per preset, and is built in the site's repos.
+- Connected mode: the website serves the page and talks to the visitor's local server. Deferred
+  in favour of MCP Apps (docs/adr/0009).
 
 ## Working rules
 
